@@ -1,0 +1,8 @@
+# Active development toolchain — the single source of truth for which Rust
+# this repo builds with. rustup auto-installs it (plus the components) for
+# anyone working inside this checkout; explicit +toolchain overrides still
+# win (fuzzing: cargo +nightly fuzz run ...). Bump only via the promotion
+# ritual — see CONTRIBUTING -> Toolchains.
+[toolchain]
+channel = "1.99"
+components = ["rustfmt", "clippy", "rust-docs", "llvm-tools-preview"]

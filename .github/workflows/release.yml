@@ -1,0 +1,120 @@
+name: Release
+
+# Builds the release binaries for a version tag and publishes them as a GitHub
+# Release: one archive per target (binary + LICENSE + NOTICE — the license must
+# accompany distributed binaries) plus SHA256SUMS over every archive. Binary
+# only, no installer: an MCP server is launched by its client through a path.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # creating the release and uploading its assets
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TERM_QUIET: true
+  # actions/checkout is pinned to v7 on purpose: SHA-256 repositories (this
+  # repository) are supported only since v6.0.3 — see ci.yml.
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ubuntu-22.04 keeps the glibc floor low for the Linux binary.
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            binary: single-tenant-crypto-exchange-mcp-server
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            binary: single-tenant-crypto-exchange-mcp-server.exe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - name: Build (release, all features, locked)
+        run: cargo build --release --all-features --locked
+      - name: Smoke — starts, answers initialize, exits cleanly on stdin EOF
+        shell: bash
+        env:
+          EXCHANGE_WS_URL: ws://127.0.0.1:1 # instant refuse — no network in the smoke
+        run: |
+          bin="target/release/${{ matrix.binary }}"
+          # The contract the process tests pin: initialize, initialized, then
+          # stdin EOF -> the server has answered and exits 0. A bare EOF before
+          # any message is not that contract (and is not a clean exit).
+          messages=(
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"release-smoke","version":"0.0.0"}}}'
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+          )
+          set +e
+          ( printf '%s\n' "${messages[@]}"; sleep 5 ) | "$bin" > response.log 2> smoke.log
+          code=$?
+          set -e
+          echo "exit code: $code"
+          echo "banner: $(cat smoke.log)"
+          echo "answer: $(cat response.log)"
+          grep -q "starting" smoke.log || { echo "::error::banner missing on stderr"; exit 1; }
+          grep -q '"protocolVersion"' response.log || { echo "::error::no initialize answer on stdout"; exit 1; }
+          [ "$code" -eq 0 ] || { echo "::error::non-zero exit on stdin EOF: $code"; exit 1; }
+      - name: Package (binary + license + notice)
+        shell: bash
+        run: |
+          name="single-tenant-crypto-exchange-mcp-server-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/release/${{ matrix.binary }}" "dist/$name/"
+          cp README.md LICENSE NOTICE "dist/$name/"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a "dist/$name.zip" "dist/$name" > /dev/null
+          else
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+          fi
+          ls -la dist
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the release with generated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # --repo: this job has no checkout, so gh cannot infer the repository
+          # from a .git directory. Idempotent on purpose: a re-pushed tag re-runs
+          # this workflow, and `gh release create` fails when the release already
+          # exists — so an existing release gets its assets replaced (--clobber)
+          # instead, and only a missing one is created.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          fi

@@ -1,0 +1,72 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# TokenSpot API-compatible Crypto Exchange MCP Server — example MCP client configuration
+# ─────────────────────────────────────────────────────────────────────────────
+# Copy the `crypto-exchange` entry into your MCP client's settings and adapt the
+# container schema to your client (most clients use JSON — every field maps
+# 1:1; YAML shown for readability). Credentials: tokenspot.com/settings/api
+#
+# Env values set here are injected by the client into the server process at
+# spawn; a `.env` next to the binary also works (dotenvy never overrides
+# values that are already set in the environment).
+#
+# Every commented value below is the server's built-in default — uncomment a
+# line only to change it; leaving it commented yields exactly that value.
+
+# ── Variant A: stdio (default build — Cursor, Claude Desktop, Cline, …) ──────
+mcpServers:
+  crypto-exchange:
+    command: /absolute/path/to/single-tenant-crypto-exchange-mcp-server/target/release/single-tenant-crypto-exchange-mcp-server  # .exe on Windows
+    args: []
+    env:
+      # Credentials — required for private tools (trading, account, deposits,
+      # withdrawals, codes); public tools and WS market data work without.
+      EXCHANGE_API_UID: your-api-uid                    # "API UID" on the exchange's API-key page — the TS-API-API-KEY header value
+      EXCHANGE_API_KEY_SECRET: your-api-key-secret      # "API Key Secret" — ≥32 bytes (256-bit HMAC minimum)
+      # Every EXCHANGE_* variable is ALSO accepted under its legacy TOKENSPOT_* name
+      # (deprecated, removed in 2.0.0) — used only when the EXCHANGE_* name is unset;
+      # when both are set, EXCHANGE_* wins. An existing client config keeps working as-is.
+
+      # Connection & resilience
+      #EXCHANGE_BASE_URL: https://api.tokenspot.com/api/v1  # (default) override for proxies / mock upstreams
+      #EXCHANGE_RECV_WINDOW: "100000"               # (default) HMAC window, ms (1000–600000) — replay guard
+      #EXCHANGE_MAX_RETRIES: "2"                    # (default) transient-failure retries (0–10), 500ms·2^n backoff
+      #EXCHANGE: tokenspot                           # (default) exchange dialect — the only valid value in this build; anything else refuses startup
+
+      # Security
+      #EXCHANGE_MASK_ADDRESSES: "true"              # (default) crypto first4...last3, fiat first6...last4 (PCI-DSS)
+      #EXCHANGE_MASK_CODES: "true"                  # (default) create_code refuses (masked code = irrecoverable); false → full codes for OTC flows, addresses stay masked
+      #EXCHANGE_MASK_PII: "true"                    # (default) masks emails/nicknames/API-key labels/IP allowlists/code client IDs (u***@***.tld, F***, 63...27, ***/24)
+      #EXCHANGE_ALLOW_BURN_ADDRESS: "false"         # (default) exact "true" permits TRON burn-address withdrawals — funds destroyed
+      #EXCHANGE_VALIDATE_ADDRESSES: "true"           # (default) exact "false" disables checksum validation (new-format-gap workaround only; burn guard + bnb1 rejection unaffected)
+
+      # Logging (stderr; EnvFilter syntax — see README → Logging).
+      # Default (unset) is transport-aware: stdio →
+      # info,rmcp=error,single_tenant_crypto_exchange_mcp_server=error,single_tenant_crypto_exchange_mcp_server::bootstrap::logging=info
+      # (rmcp response-error WARNs + a crate-wide error floor: every warn/error in this
+      # server — retry warns, WS escalation — silenced on stdio after three stderr
+      # incidents; banner only; all duplicated in-band); http → info.
+      # A set value wins verbatim.
+      #RUST_LOG: info                                # (default; stdio-scoped as above)
+      #RUST_LOG: warn                                # quiet — silences routine reconnect INFOs (clients that show stderr in their UI, e.g. Cline)
+      #RUST_LOG: warn,rmcp=error                     # quiet + keep the rmcp scope under a custom filter
+      #RUST_LOG: single_tenant_crypto_exchange_mcp_server::ws=debug      # reveal suppressed WS reconnect details
+      #RUST_LOG: info,single_tenant_crypto_exchange_mcp_server::client=error  # narrow custom scope: quiet ONLY the client retry WARNs (WS escalation still surfaces — broader than the default's silence)
+
+      # WebSocket market data (public — no credentials needed)
+      #EXCHANGE_WS_URL: wss://ws.tokenspot.com      # (default)
+      #EXCHANGE_WS_STREAMS: ext_markets             # (default) comma-separated: ext_markets, btcusdt, btcusdt-kline-1m
+
+      #TRANSPORT: stdio                              # (default) — nothing else needed for Variant A
+
+# ── Variant B: HTTP (web clients) ────────────────────────────────────────────
+# Build with:  cargo build --release --features transport-http
+# Start:       TRANSPORT=http BIND_ADDR=127.0.0.1:3000 ./single-tenant-crypto-exchange-mcp-server
+# Client entry (server env lives in its shell/.env, not the client config):
+#
+#   mcpServers:
+#     crypto-exchange:
+#       url: http://127.0.0.1:3000/mcp
+#
+# HTTP-only env (values shown are the defaults): TRANSPORT (default `stdio`) ·
+# BIND_ADDR=127.0.0.1:3000 (default; non-loopback binds refuse to start without EXCHANGE_HTTP_TOKEN) ·
+# EXCHANGE_HTTP_MAX_CONNECTIONS="64" (default; 1–1024 accept-valve).

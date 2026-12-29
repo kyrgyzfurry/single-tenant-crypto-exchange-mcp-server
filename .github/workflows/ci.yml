@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # actions/checkout is pinned to v7 on purpose: SHA-256 repositories (this
+  # repository) are supported only since v6.0.3; older majors initialize a
+  # SHA-1 client and fail at fetch with "could not find remote ref".
+  # Toolchain: pinned in rust-toolchain.toml; rustup auto-installs it (plus
+  # clippy/rustfmt/llvm-tools) in every job — CI runs the byte-identical
+  # toolchain as local development, with no toolchain action to drift.
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --all-features 2>&1
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --all-features 2>&1
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-features -- -D warnings 2>&1
+
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt --check 2>&1
+
+  line-endings:
+    name: Line endings (LF; *.ps1 CRLF)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify no CRLF outside *.ps1
+        run: |
+          # Fresh checkout applies .gitattributes (eol=lf) — any CRLF that
+          # survives into the working tree here means a non-normalized blob
+          # or an attribute regression. Belt-and-braces over renormalization.
+          bad=$(grep -rIl $'\r' --exclude-dir=.git --exclude='*.ps1' . || true)
+          if [ -n "$bad" ]; then
+            echo "::error::CRLF found in LF-mandated files:$bad"
+            exit 1
+          fi
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Run coverage (enforce floor)
+        run: cargo llvm-cov --all-features --lcov --output-path lcov.info --fail-under-lines 90
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+        continue-on-error: true

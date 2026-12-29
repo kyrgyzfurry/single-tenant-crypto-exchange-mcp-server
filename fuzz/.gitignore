@@ -1,0 +1,9 @@
+target
+# Ignore generated corpus entries (hash-named) but keep seed files.
+# Note: negation requires re-including parent dirs, else git never descends into them.
+corpus/**
+!corpus/**/
+!corpus/**/seed*
+artifacts
+coverage
+/results/

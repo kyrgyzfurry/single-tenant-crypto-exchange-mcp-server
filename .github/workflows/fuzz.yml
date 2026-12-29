@@ -1,0 +1,65 @@
+name: Fuzz Smoke Test
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Weekly Monday 6AM UTC
+  workflow_dispatch:
+
+# Prevent concurrent fuzz runs from wasting CI minutes.
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust nightly
+        run: rustup install nightly
+
+      - name: Install cargo-fuzz
+        run: cargo +nightly install cargo-fuzz
+
+      # Safe-Rust-only targets use --sanitizer none for ~2x throughput.
+      # See fuzz/README.md "Sanitizer Strategy" for rationale.
+      - name: Fuzz validators (60s)
+        run: cargo +nightly fuzz run --sanitizer none validators -- -max_total_time=60
+
+      - name: Fuzz url_encode (60s)
+        run: cargo +nightly fuzz run --sanitizer none url_encode -- -max_total_time=60
+
+      - name: Fuzz prompt_args (60s)
+        run: cargo +nightly fuzz run --sanitizer none prompt_args -- -max_total_time=60
+
+      - name: Fuzz path_traversal (60s)
+        run: cargo +nightly fuzz run --sanitizer none path_traversal -- -max_total_time=60
+
+      - name: Fuzz masking (60s)
+        run: cargo +nightly fuzz run --sanitizer none masking -- -max_total_time=60
+
+      - name: Fuzz pii_masking (60s)
+        run: cargo +nightly fuzz run --sanitizer none pii_masking -- -max_total_time=60
+
+      - name: Fuzz tool_params (60s)
+        run: cargo +nightly fuzz run --sanitizer none tool_params -- -max_total_time=60
+
+      - name: Fuzz ws_parse (60s)
+        run: cargo +nightly fuzz run --sanitizer none ws_parse -- -max_total_time=60
+
+      - name: Fuzz ws_cache (60s)
+        run: cargo +nightly fuzz run --sanitizer none ws_cache -- -max_total_time=60
+
+      - name: Fuzz stream_name (60s)
+        run: cargo +nightly fuzz run --sanitizer none stream_name -- -max_total_time=60
+
+      # Upload any crash artifacts for investigation
+      - name: Upload crash artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore

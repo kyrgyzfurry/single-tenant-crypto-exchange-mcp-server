@@ -1,0 +1,30 @@
+name: Security Audit
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: '0 0 * * 0' # Weekly on Sunday
+
+# actions/checkout is pinned to v7 on purpose: SHA-256 repositories (this
+# repository) are supported only since v6.0.3 — see ci.yml.
+
+jobs:
+  cargo-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # rustsec/audit-check is end-of-life (archived). RustSec's replacement
+      # installs cargo-audit; the audit runs as a plain step, so a vulnerability
+      # fails the step by exit status — no check-run token permissions involved.
+      - uses: rustsec/actions/cargo-audit-install@main
+      - run: cargo audit
+
+  cargo-deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # cargo-deny-action@v1 ships a cargo-deny older than the [bans]
+      # allow-workspace key this config uses; v2 tracks current releases.
+      - uses: EmbarkStudios/cargo-deny-action@v2

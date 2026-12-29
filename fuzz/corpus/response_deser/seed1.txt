@@ -1,0 +1,1 @@
+[{"currency":"btc","balance":"1.500000000000","locked":"0","order_locked":"0","available_to_withdraw":"1.500000000000"},{"currency":"usdt","balance":"64250.5","available_to_withdraw":"64250.5"}]

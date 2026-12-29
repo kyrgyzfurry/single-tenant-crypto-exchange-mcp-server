@@ -1,0 +1,57 @@
+name: MSRV Check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+# Cancel in-progress runs for the same branch/PR
+concurrency:
+  group: msrv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msrv:
+    name: Verify MSRV (Rust ${{ matrix.rust }})
+    runs-on: ubuntu-latest
+    env:
+      # Guard: rust-toolchain.toml pins the dev toolchain and rustup prefers it
+      # over the runner default for bare cargo. Force each leg to its own
+      # toolchain: 1.89 enforces the declared MSRV; stable is the repo's true
+      # latest-stable canary.
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Check the declared MSRV and the latest stable
+        rust: ["1.89", "stable"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust ${{ matrix.rust }}
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ matrix.rust }}
+
+      - name: Install cargo-hack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-hack
+
+      - name: Check MSRV compatibility (all features)
+        run: cargo check --all-features --locked
+
+      - name: Check MSRV compatibility (no default features)
+        run: cargo check --no-default-features --locked
+
+      - name: Check individual feature powerset on MSRV
+        # Only run the full powerset on the MSRV toolchain to catch
+        # feature-gated code that might need a newer Rust version.
+        # No --no-dev-deps here: it rewrites the manifest, which makes cargo
+        # want to prune the lock file — incompatible with --locked, and
+        # --locked is the guarantee this job exists to provide.
+        if: matrix.rust == '1.89'
+        run: cargo hack check --feature-powerset --locked

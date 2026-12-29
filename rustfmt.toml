@@ -1,0 +1,10 @@
+# style_edition set explicitly: standalone rustfmt (IDE plugins, scripts) defaults
+# to 2015 style while cargo fmt infers 2024 from Cargo.toml — the official
+# rustfmt recommendation to prevent formatting inconsistencies.
+style_edition = "2024"
+edition = "2024"
+max_width = 120
+# The formatter-side twin of the .gitattributes LF rule: normalize source
+# line endings to \n on every fmt run.
+newline_style = "Unix"
+use_small_heuristics = "Default"

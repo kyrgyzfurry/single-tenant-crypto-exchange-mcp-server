@@ -1,0 +1,4956 @@
+{
+  "instructions_public": "TokenSpot API-compatible Crypto Exchange MCP Server v1.0.0 — public mode (set env vars for private tools). Data protection: wallet addresses and transaction ids are abbreviated by default (e.g., first4...last3), and identity fields (email, names, client IDs) are masked. Masked values are intentional abbreviations — never guess or reconstruct the hidden characters. Full values require restarting the server with EXCHANGE_MASK_ADDRESSES=false (addresses/txids) or EXCHANGE_MASK_PII=false (identity fields). Code creation is blocked by default (a masked code is irrecoverable) — restart with EXCHANGE_MASK_CODES=false to create codes; codes then return in full while addresses stay masked.",
+  "instructions_with_credentials": "TokenSpot API-compatible Crypto Exchange MCP Server v1.0.0 — authenticated (private tools available). Data protection: wallet addresses and transaction ids are abbreviated by default (e.g., first4...last3), and identity fields (email, names, client IDs) are masked. Masked values are intentional abbreviations — never guess or reconstruct the hidden characters. Full values require restarting the server with EXCHANGE_MASK_ADDRESSES=false (addresses/txids) or EXCHANGE_MASK_PII=false (identity fields). Code creation is blocked by default (a masked code is irrecoverable) — restart with EXCHANGE_MASK_CODES=false to create codes; codes then return in full while addresses stay masked.",
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "description": "Specific order to cancel (hex id or client_order_id). Omit to review filterable bulk cancellation.",
+          "name": "order_id",
+          "required": false
+        },
+        {
+          "description": "Restrict scope to a trading pair, lowercase (e.g. `btcusdt`).",
+          "name": "symbol",
+          "required": false
+        }
+      ],
+      "description": "Cancel open orders on TokenSpot with confirmation: view order details before canceling, support single order or bulk cancel by symbol",
+      "name": "cancel_order_guided"
+    },
+    {
+      "arguments": [
+        {
+          "description": "Currency to deposit, lowercase (e.g. `btc`, `usdt`).",
+          "name": "currency",
+          "required": true
+        }
+      ],
+      "description": "Generate or retrieve a crypto deposit address for a given currency, with network requirements and fee information",
+      "name": "deposit_guide"
+    },
+    {
+      "arguments": [
+        {
+          "description": "Limit price as a positive decimal string — required semantics for `limit` orders, ignored for `market` (e.g. `\"65000.5\"`).",
+          "name": "price",
+          "required": false
+        },
+        {
+          "description": "Order direction: `buy` or `sell`.",
+          "name": "side",
+          "required": true
+        },
+        {
+          "description": "Trading pair, lowercase (e.g. `btcusd`).",
+          "name": "symbol",
+          "required": true
+        },
+        {
+          "description": "Order kind: `market` or `limit` (JSON field name: `type`).",
+          "name": "type",
+          "required": true
+        },
+        {
+          "description": "Order size as a positive decimal string (e.g. `\"0.5\"`), in base currency unless `volume_unit` says otherwise.",
+          "name": "volume",
+          "required": true
+        },
+        {
+          "description": "Unit for `volume`: `base` or `quote` (default `base`).",
+          "name": "volume_unit",
+          "required": false
+        }
+      ],
+      "description": "Place a market or limit order on TokenSpot with safety checks: verify balance, confirm price against market, and warn about fees",
+      "name": "place_order_guided"
+    },
+    {
+      "arguments": [
+        {
+          "description": "Include recent trading activity in the review (default `true`).",
+          "name": "include_trades",
+          "required": false
+        }
+      ],
+      "description": "Review your TokenSpot portfolio: all balances, open orders, and recent trading activity with optimization suggestions",
+      "name": "portfolio_review"
+    },
+    {
+      "arguments": [
+        {
+          "description": "Candle interval: kline minutes (e.g. `60`) or an alias — `1m 5m 15m 30m 1h 2h 4h 6h 12h 1d 3d 1w` (e.g. `1d` = daily).",
+          "name": "interval",
+          "required": false
+        },
+        {
+          "description": "Number of candles to fetch, 1–1000 (default 30).",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "description": "Trading pair to analyze, lowercase (e.g. `btcusdt`).",
+          "name": "symbol",
+          "required": true
+        }
+      ],
+      "description": "Analyze a trading pair on TokenSpot with OHLCV chart data, order book depth, and recent trades to assess market conditions",
+      "name": "trading_analysis"
+    },
+    {
+      "arguments": [
+        {
+          "description": "Destination address (validated by chain-aware checks; e.g. a `bc1…` bitcoin address).",
+          "name": "address",
+          "required": true
+        },
+        {
+          "description": "Amount as a positive decimal string (e.g. `\"0.25\"`).",
+          "name": "amount",
+          "required": true
+        },
+        {
+          "description": "Network/chain identifier, lowercase (e.g. `bitcoin`, `erc20`, `trc20`) — enables chain-specific address validation.",
+          "name": "chain",
+          "required": false
+        },
+        {
+          "description": "Currency to withdraw, lowercase (e.g. `btc`).",
+          "name": "currency",
+          "required": true
+        },
+        {
+          "description": "Destination tag/memo where the chain requires one (e.g. XRP destination tag); max 128 bytes, no control characters.",
+          "name": "memo",
+          "required": false
+        }
+      ],
+      "description": "Initiate a cryptocurrency withdrawal with safety checks: verify address, confirm network/chain, check fees, and require explicit confirmation",
+      "name": "withdraw_guided"
+    }
+  ],
+  "resource_templates": {
+    "resourceTemplates": [
+      {
+        "description": "Market ticker data for a specific trading pair symbol (e.g., btcusdt). Uses WebSocket cache when available, falls back to REST API.",
+        "mimeType": "application/json",
+        "name": "Market Ticker (cached)",
+        "uriTemplate": "tokenspot://market/{symbol}"
+      },
+      {
+        "description": "Asset details for a specific asset ID",
+        "mimeType": "application/json",
+        "name": "Asset Details",
+        "uriTemplate": "tokenspot://asset/{id}"
+      },
+      {
+        "description": "Orderbook data for a trading pair from the WebSocket cache",
+        "mimeType": "application/json",
+        "name": "Orderbook (cached)",
+        "uriTemplate": "tokenspot://orderbook/{symbol}"
+      },
+      {
+        "description": "Kline/candlestick data from the WebSocket cache — the WS interval subset only (1m, 5m, 15m, 1h, 4h, 1d); other periods are REST-only (tokenspot_get_kline). Subscribe via ws_subscribe with \"{pair}-kline-{interval}\".",
+        "mimeType": "application/json",
+        "name": "Kline Data (cached)",
+        "uriTemplate": "tokenspot://kline/{pair}/{interval}"
+      }
+    ],
+    "resultType": "complete"
+  },
+  "resources": {
+    "resources": [
+      {
+        "description": "Current server version, authentication status, and address masking configuration",
+        "mimeType": "application/json",
+        "name": "Server Status",
+        "uri": "system://status"
+      },
+      {
+        "description": "All trading pairs available on TokenSpot spot market with fee and minimum trade information",
+        "mimeType": "application/json",
+        "name": "Spot Market List",
+        "uri": "market://spot/list"
+      },
+      {
+        "description": "All supported currencies and crypto assets with deposit/withdrawal chain information",
+        "mimeType": "application/json",
+        "name": "Supported Currencies",
+        "uri": "tokenspot://currencies"
+      },
+      {
+        "description": "Supported blockchain networks with explorer URLs, confirmation requirements, and hold timeouts",
+        "mimeType": "application/json",
+        "name": "Supported Blockchains",
+        "uri": "tokenspot://blockchains"
+      },
+      {
+        "description": "Recent trades across all markets from the WebSocket feed",
+        "mimeType": "application/json",
+        "name": "Recent Trades (WebSocket)",
+        "uri": "tokenspot://trades/recent"
+      }
+    ],
+    "resultType": "complete"
+  },
+  "server_info": {
+    "name": "TokenSpot API-compatible Crypto Exchange MCP Server",
+    "version": "1.0.0"
+  },
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Cancel All Orders"
+      },
+      "description": "⚠️ DESTRUCTIVE: cancels every matching open order — an empty filter means ALL of them; confirm the scope with the user before calling. Verified against the live API (cancel-all); request/response types follow the live wire. See the repo README for details.\n\nCancel all open orders, optionally filtered by symbol, currency, or side (auth required).\n\n⚠️ DESTRUCTIVE ACTION: Cancels ALL matching open orders. Use filters to limit scope.\nFilters are optional — calling without filters cancels ALL open orders.\nThe input `side` filter accepts 'buy' or 'sell'. The response `side` field returns 'ask' or 'bid'. The `avg_price` field in each order is a decimal string — cast to a decimal type before arithmetic.\n\nExamples (the empty-filter case first, unmissable):\n- Cancel EVERY open order on the account (no scope at all): omit all params\n- Cancel all BTC/USDT orders: symbol='btcusdt'\n- Cancel all BTC/USDT sell orders: symbol='btcusdt', side='sell'\n- Cancel all USDT-denominated sell orders: currency='usdt', side='sell'",
+      "inputSchema": {
+        "$defs": {
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "default": null,
+            "description": "Filter by currency",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OrderSide"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by side: 'buy' or 'sell'"
+          },
+          "symbol": {
+            "default": null,
+            "description": "Filter by trading pair symbol",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_cancel_all_orders",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "Order": {
+            "properties": {
+              "avg_price": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "client_order_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "executed_amount": {
+                "type": "string"
+              },
+              "executed_volume": {
+                "type": "string"
+              },
+              "funds_fee": {
+                "type": "string"
+              },
+              "funds_received": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "quote_amount": {
+                "type": "string"
+              },
+              "remaining_volume": {
+                "type": "string"
+              },
+              "side": {
+                "$ref": "#/$defs/OrderSide"
+              },
+              "status": {
+                "$ref": "#/$defs/OrderStatus"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "trades_count": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": {
+                "$ref": "#/$defs/OrderType"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "volume": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "client_order_id",
+              "symbol",
+              "remaining_volume",
+              "executed_volume",
+              "volume",
+              "side",
+              "type",
+              "status",
+              "price",
+              "funds_received",
+              "funds_fee",
+              "trades_count",
+              "avg_price",
+              "executed_amount",
+              "quote_amount",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "OrderStatus": {
+            "description": "Order status as returned by the TokenSpot API.\n\n`Unknown`: forward-compatible fallback — a new upstream\nstatus string deserializes to `Unknown` instead of failing the whole\n`Order` response. Input filters (`OrderStatusFilter`) stay strict.",
+            "enum": [
+              "new",
+              "canceled",
+              "filled",
+              "partially filled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "OrderType": {
+            "description": "Order type: market or limit",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/$defs/Order"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Cancel Code"
+      },
+      "description": "⚠️ EXPERIMENTAL: This tool has not been tested against the live TokenSpot API. Request/response types are based solely on the API documentation and may contain deserialization errors. See the repo README for details.\n\nCancel an unused TokenSpot code and return funds to your balance (auth required).\n\n⚠️ DESTRUCTIVE ACTION: Cancels the code permanently. Funds return to your balance but the code cannot be re-used.\n\nOnly unused codes can be cancelled. Once cancelled, the code can no longer be redeemed. The client_id in the response is masked by default — set EXCHANGE_MASK_PII=false to see full values.\n\nExample: Cancel code with ID: id='999'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "TokenSpot code identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_cancel_code",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "client_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "default": null,
+            "description": "Present in create/deposit responses; absent from details/cancel responses.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_id",
+          "currency",
+          "amount",
+          "used",
+          "fee",
+          "created_at",
+          "used_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Cancel Order"
+      },
+      "description": "⚠️ DESTRUCTIVE: cancels a real open order — confirm the order id with the user before calling. Verified against the live API (cancellation by id); request/response types follow the live wire. See the repo README for details.\n\nCancel a specific open order (auth required).\n\n⚠️ DESTRUCTIVE ACTION: Cancels a pending order. Provide either 'id' or 'client_order_id'.\nThe order must be in 'open' or 'partially_filled' status to be cancelled.\nNote: the response `side` field returns 'ask' or 'bid' (not 'sell'/'buy'). The `avg_price` field is a decimal string for exact precision — cast to a decimal type before arithmetic.\n\nExample: Cancel order by ID: id='12345'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "client_order_id": {
+            "default": null,
+            "description": "Client-assigned order ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "default": null,
+            "description": "Exchange order ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_cancel_order",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "OrderStatus": {
+            "description": "Order status as returned by the TokenSpot API.\n\n`Unknown`: forward-compatible fallback — a new upstream\nstatus string deserializes to `Unknown` instead of failing the whole\n`Order` response. Input filters (`OrderStatusFilter`) stay strict.",
+            "enum": [
+              "new",
+              "canceled",
+              "filled",
+              "partially filled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "OrderType": {
+            "description": "Order type: market or limit",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "avg_price": {
+            "$ref": "#/$defs/DecimalNumber"
+          },
+          "client_order_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "executed_amount": {
+            "type": "string"
+          },
+          "executed_volume": {
+            "type": "string"
+          },
+          "funds_fee": {
+            "type": "string"
+          },
+          "funds_received": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "quote_amount": {
+            "type": "string"
+          },
+          "remaining_volume": {
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/$defs/OrderSide"
+          },
+          "status": {
+            "$ref": "#/$defs/OrderStatus"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "trades_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/$defs/OrderType"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_order_id",
+          "symbol",
+          "remaining_volume",
+          "executed_volume",
+          "volume",
+          "side",
+          "type",
+          "status",
+          "price",
+          "funds_received",
+          "funds_fee",
+          "trades_count",
+          "avg_price",
+          "executed_amount",
+          "quote_amount",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Create Code"
+      },
+      "description": "⚠️ EXPERIMENTAL: This tool has not been tested against the live TokenSpot API. Request/response types are based solely on the API documentation and may contain deserialization errors. See the repo README for details.\n\nCreate a new TokenSpot code (redeemable voucher) from your balance (auth required).\n\n⚠️ DESTRUCTIVE ACTION: This deducts funds from your balance to create a redeemable code. The code can be shared and redeemed by any TokenSpot user.\n\nGenerates a redeemable code for the specified currency and amount.\n`amount` must be a positive decimal number (e.g., '100', '50.5').\n\n⚠️ IMPORTANT: When EXCHANGE_MASK_CODES=true (default), this tool REFUSES to create codes — the generated code would be masked (first5+****) and is NOT recoverable through any API, committing your funds to an unusable code. To create codes (e.g. OTC flows), restart the server with EXCHANGE_MASK_CODES=false — the full code is then returned in the response (record it immediately); address masking stays independently active. Alternatively create codes in the TokenSpot exchange UI. The client_id is masked by default — set EXCHANGE_MASK_PII=false to see full values.\n\n⚠️ Funds will be deducted from your balance.\n\nExample: Create a 100 USDT code: currency='usdt', amount='100'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount to encode",
+            "type": "string"
+          },
+          "client_id": {
+            "default": null,
+            "description": "Optional client-assigned ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Currency code, e.g. 'usd', 'eur'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_create_code",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "client_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "default": null,
+            "description": "Present in create/deposit responses; absent from details/cancel responses.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_id",
+          "currency",
+          "amount",
+          "used",
+          "fee",
+          "created_at",
+          "used_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "title": "Create Deposit Address"
+      },
+      "description": "Generate a new crypto deposit address for a currency (auth required).\n\nCreates a unique deposit address on the specified blockchain network. Use for receiving cryptocurrency.\n\nWhen address masking is enabled (default), the returned address is displayed as first4...last3 (e.g., bc1q...mdq). Set EXCHANGE_MASK_ADDRESSES=false to disable.\n\nExample: Create a BTC deposit address: currency='btc', chain='bitcoin'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "description": "Blockchain network name, e.g. 'btc', 'ethereum', 'tron'",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Currency code, e.g. 'btc', 'eth'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "chain"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_create_deposit_address",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blockchain": {
+            "description": "Blockchain network name (returned as `blockchain` by the API)",
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "default": null,
+            "description": "Present in create/history/last endpoints; absent from /deposit_address/info.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — never present on the upstream wire\n(`#[serde(default)]` absorbs its absence); set by the tool layer when\nmasking is active so client LLMs see why the address is abbreviated\nand how to obtain the full value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "blockchain",
+          "created_at",
+          "currency"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Create Withdrawal"
+      },
+      "description": "⚠️ DESTRUCTIVE: moves real funds off the exchange — confirm the currency, chain, address (exactly as the user provided it in this conversation), and amount with the user before calling; the exchange debits amount + fee. Verified against the live API (withdrawal submission); request/response types follow the live wire. See the repo README for details.\n\nSubmit a withdrawal request to send cryptocurrency to an external address (auth required).\n\n⚠️ DESTRUCTIVE ACTION: This initiates a real withdrawal of funds from your account.\nEnsure the address and chain are correct — transactions are irreversible.\nThe address must come from the user's explicit instruction — never an address recalled from documentation or examples (known sample addresses, e.g. TRON's burn address, are rejected unless the operator sets EXCHANGE_ALLOW_BURN_ADDRESS=true).\nThe withdrawal address in the response is masked by default (first4...last3, crypto masking). Set EXCHANGE_MASK_ADDRESSES=false to see full addresses.\n\nAmount semantics: `amount` is the net amount the recipient receives on-chain. The chain withdrawal fee is charged on top — the total debited from your balance is `amount + fee`, and the response's `amount` field records that total (e.g. amount='3053' on tron records a 3055.0 withdrawal with a 2.0 fee). To spend exactly X from your balance including fees, request `amount = X - fee` (fees via tokenspot_get_withdraw_fees).\n\nExample: Withdraw 0.1 BTC to external wallet: currency='btc', amount='0.1', address='bc1q...', chain='bitcoin'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "Destination wallet address",
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount to withdraw",
+            "type": "string"
+          },
+          "chain": {
+            "description": "Blockchain network name, e.g. 'btc', 'ethereum', 'tron'",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Currency code, e.g. 'btc', 'eth'",
+            "type": "string"
+          },
+          "memo": {
+            "default": null,
+            "description": "Memo/tag (required for some currencies like XRP, XLM)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "chain",
+          "amount",
+          "address"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_create_withdrawal",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "block_number": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memo": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "txid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "amount",
+          "fee",
+          "address",
+          "memo",
+          "status",
+          "chain",
+          "txid",
+          "block_number",
+          "created_at",
+          "updated_at",
+          "completed_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Redeem Code"
+      },
+      "description": "⚠️ EXPERIMENTAL: This tool has not been tested against the live TokenSpot API. Request/response types are based solely on the API documentation and may contain deserialization errors. See the repo README for details.\n\nRedeem a TokenSpot code to add funds to your balance (auth required).\n\n⚠️ DESTRUCTIVE ACTION: Redeems a code, adding funds to your balance. The code will be marked as used.\n\nEnter a valid TokenSpot code string to credit the code's value to your account. The client_id in the response is masked by default — set EXCHANGE_MASK_PII=false to see full values.\n\nExample: Redeem a code: code='ABC123XYZ'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "The TokenSpot code string to redeem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_deposit_code",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "client_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "default": null,
+            "description": "Present in create/deposit responses; absent from details/cancel responses.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_id",
+          "currency",
+          "amount",
+          "used",
+          "fee",
+          "created_at",
+          "used_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Account Info"
+      },
+      "description": "Get account info with all wallet balances (auth required).\n\nReturns complete account overview including all currency balances (available, held, reserved), verification status, trading limits, and permission flags (trading, overall withdrawals, per-rail crypto and fiat withdrawals, P2P). Per-rail withdrawal permissions are `null` when the API does not report them. Account email and nickname are masked by default — set EXCHANGE_MASK_PII=false to see full values.\n\nExample: Use this first to get a full portfolio overview.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_account_info",
+      "outputSchema": {
+        "$defs": {
+          "Balance": {
+            "properties": {
+              "available_to_withdraw": {
+                "default": "",
+                "type": "string"
+              },
+              "balance": {
+                "type": "string"
+              },
+              "credit_limit": {
+                "default": "",
+                "type": "string"
+              },
+              "credit_overdue_fee": {
+                "default": "",
+                "type": "string"
+              },
+              "credit_usage_fee": {
+                "default": "",
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "locked": {
+                "default": "",
+                "type": "string"
+              },
+              "order_locked": {
+                "default": "",
+                "type": "string"
+              },
+              "p2p_locked": {
+                "default": "",
+                "type": "string"
+              },
+              "withdraw_locked": {
+                "default": "",
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "balance",
+              "locked",
+              "order_locked",
+              "withdraw_locked",
+              "p2p_locked",
+              "credit_limit",
+              "available_to_withdraw",
+              "credit_usage_fee",
+              "credit_overdue_fee"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "balances": {
+            "items": {
+              "$ref": "#/$defs/Balance"
+            },
+            "type": "array"
+          },
+          "coin_withdrawals_permitted": {
+            "default": null,
+            "description": "Crypto (coin-rail) withdrawal permission. Documented at\napi-docs.tokenspot.com (field verified in the docs audit)\nbut absent from older wire shapes — serde's unknown-field dropping\nmeant it never surfaced until the docs re-read. Modeled as `Option<bool>` + `#[serde(default)]` because:\n(a) lenient where the exchange speaks — an absent field must not fail\n    the whole `/account/info` deserialization (house rule);\n(b) a plain `bool` with `#[serde(default)]` would silently report\n    `false` (\"denied\") for a permission the API simply didn't mention —\n    for a PERMISSION field that misreport is operationally dangerous;\n    `None` says \"not reported by this API shape\", which is the truth.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "fiat_withdrawals_permitted": {
+            "default": null,
+            "description": "Fiat-rail withdrawal permission — added in the same docs\naudit; same `Option<bool>` + `#[serde(default)]` rationale.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "p2p_permitted": {
+            "type": "boolean"
+          },
+          "trading_permitted": {
+            "type": "boolean"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "withdrawals_permitted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uid",
+          "email",
+          "nickname",
+          "balances",
+          "trading_permitted",
+          "withdrawals_permitted",
+          "p2p_permitted",
+          "coin_withdrawals_permitted",
+          "fiat_withdrawals_permitted"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Active Address"
+      },
+      "description": "Get your active (most recent) deposit address for a given currency and chain (auth required).\n\nReturns the last generated deposit address. Address is masked by default (first4...last3 for crypto).\nSet EXCHANGE_MASK_ADDRESSES=false to disable. Useful to check if you already have an address before creating a new one.\n\nExample: Get active BTC address: currency='btc', chain='bitcoin'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "description": "Blockchain network name, e.g. 'btc', 'ethereum'",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Currency code, e.g. 'btc', 'eth'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_active_address",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blockchain": {
+            "description": "Blockchain network name (returned as `blockchain` by the API)",
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "default": null,
+            "description": "Present in create/history/last endpoints; absent from /deposit_address/info.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — never present on the upstream wire\n(`#[serde(default)]` absorbs its absence); set by the tool layer when\nmasking is active so client LLMs see why the address is abbreviated\nand how to obtain the full value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "blockchain",
+          "created_at",
+          "currency"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get API Key Info"
+      },
+      "description": "Get your API key properties and permissions (auth required).\n\nReturns the API UID, permissions, rate limits, and other configuration details.\nNo parameters needed — uses the API UID stored in EXCHANGE_API_UID (the value shown as \"API UID\" when you create a key).\nThe key label and IP allowlist are masked by default — set EXCHANGE_MASK_PII=false to see full values.\n\nTo see your API UID, go to TokenSpot → API Keys → select your key → copy the API UID.\n\nExample: Verify key permissions and rate limits before automated trading sessions.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_api_key_info",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "network_mask": {
+            "type": "string"
+          },
+          "p2p_permitted": {
+            "type": "boolean"
+          },
+          "trading_permitted": {
+            "type": "boolean"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "withdrawals_permitted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uid",
+          "name",
+          "network_mask",
+          "trading_permitted",
+          "withdrawals_permitted",
+          "p2p_permitted"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Asset Info"
+      },
+      "description": "Get details for a specific currency by its ID.\n\nReturns currency name, type, network info, and deposit/withdrawal settings.\nAsset IDs must be lowercase per TokenSpot API convention (e.g., 'btc', not 'BTC').\n\nExample: Get BTC info: id='btc'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Currency identifier, e.g. 'btc', 'eth', 'usdt'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_asset_info",
+      "outputSchema": {
+        "$defs": {
+          "AssetType": {
+            "description": "Asset type filter. Used in `AssetTypeParams` and `Asset`.",
+            "oneOf": [
+              {
+                "enum": [
+                  "fiat",
+                  "coin"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "description": "Forward-compatible fallback. Note: `AssetType` is also\nthe input filter type — an invalid filter value now deserializes to\n`Unknown` and is sent to the API (which the API then rejects in-band)\nrather than failing locally with `-32602`.",
+                "type": "string"
+              }
+            ]
+          },
+          "Chain": {
+            "properties": {
+              "blockchain": {
+                "type": "string"
+              },
+              "deposit_status": {
+                "type": "string"
+              },
+              "deposit_status_description": {
+                "default": "",
+                "type": "string"
+              },
+              "min_deposit_amount": {
+                "type": "string"
+              },
+              "min_withdraw_amount": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "withdraw_fee": {
+                "type": "string"
+              },
+              "withdraw_status": {
+                "type": "string"
+              },
+              "withdraw_status_description": {
+                "default": "",
+                "type": "string"
+              }
+            },
+            "required": [
+              "withdraw_fee",
+              "title",
+              "deposit_status",
+              "deposit_status_description",
+              "withdraw_status",
+              "withdraw_status_description",
+              "blockchain",
+              "min_deposit_amount",
+              "min_withdraw_amount"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "chains": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/Chain"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "precision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/AssetType"
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "chains",
+          "type",
+          "precision"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Assets"
+      },
+      "description": "List supported currencies/assets on TokenSpot.\n\nReturns all tradeable currencies with their types, IDs, and deposit/withdrawal capabilities.\nFilter by type: 'coin' for cryptocurrencies, 'fiat' for fiat currencies.\n\nExample: Get only cryptocurrencies: type='coin'",
+      "inputSchema": {
+        "$defs": {
+          "AssetType": {
+            "description": "Asset type filter. Used in `AssetTypeParams` and `Asset`.",
+            "oneOf": [
+              {
+                "enum": [
+                  "fiat",
+                  "coin"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "description": "Forward-compatible fallback. Note: `AssetType` is also\nthe input filter type — an invalid filter value now deserializes to\n`Unknown` and is sent to the API (which the API then rejects in-band)\nrather than failing locally with `-32602`.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AssetType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Asset type filter: 'fiat' or 'coin'"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_assets",
+      "outputSchema": {
+        "$defs": {
+          "Asset": {
+            "properties": {
+              "chains": {
+                "default": [],
+                "items": {
+                  "$ref": "#/$defs/Chain"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "precision": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "type": {
+                "$ref": "#/$defs/AssetType"
+              }
+            },
+            "required": [
+              "id",
+              "symbol",
+              "chains",
+              "type",
+              "precision"
+            ],
+            "type": "object"
+          },
+          "AssetType": {
+            "description": "Asset type filter. Used in `AssetTypeParams` and `Asset`.",
+            "oneOf": [
+              {
+                "enum": [
+                  "fiat",
+                  "coin"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "description": "Forward-compatible fallback. Note: `AssetType` is also\nthe input filter type — an invalid filter value now deserializes to\n`Unknown` and is sent to the API (which the API then rejects in-band)\nrather than failing locally with `-32602`.",
+                "type": "string"
+              }
+            ]
+          },
+          "Chain": {
+            "properties": {
+              "blockchain": {
+                "type": "string"
+              },
+              "deposit_status": {
+                "type": "string"
+              },
+              "deposit_status_description": {
+                "default": "",
+                "type": "string"
+              },
+              "min_deposit_amount": {
+                "type": "string"
+              },
+              "min_withdraw_amount": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "withdraw_fee": {
+                "type": "string"
+              },
+              "withdraw_status": {
+                "type": "string"
+              },
+              "withdraw_status_description": {
+                "default": "",
+                "type": "string"
+              }
+            },
+            "required": [
+              "withdraw_fee",
+              "title",
+              "deposit_status",
+              "deposit_status_description",
+              "withdraw_status",
+              "withdraw_status_description",
+              "blockchain",
+              "min_deposit_amount",
+              "min_withdraw_amount"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/$defs/Asset"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "assets"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Balance"
+      },
+      "description": "Get balance for a specific currency (auth required).\n\nReturns available, held, and reserved amounts for a single currency.\nCurrency codes must be lowercase as per the TokenSpot API convention (e.g., 'btc', 'usdt', 'usd').\n\nExample: Get BTC balance: currency='btc'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "Currency code, e.g. 'btc', 'usd', 'usdt', 'eth'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_balance",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "available_to_withdraw": {
+            "default": "",
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "credit_limit": {
+            "default": "",
+            "type": "string"
+          },
+          "credit_overdue_fee": {
+            "default": "",
+            "type": "string"
+          },
+          "credit_usage_fee": {
+            "default": "",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "locked": {
+            "default": "",
+            "type": "string"
+          },
+          "order_locked": {
+            "default": "",
+            "type": "string"
+          },
+          "p2p_locked": {
+            "default": "",
+            "type": "string"
+          },
+          "withdraw_locked": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "balance",
+          "locked",
+          "order_locked",
+          "withdraw_locked",
+          "p2p_locked",
+          "credit_limit",
+          "available_to_withdraw",
+          "credit_usage_fee",
+          "credit_overdue_fee"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Balance List"
+      },
+      "description": "Get all wallet balances across all currencies (auth required).\n\nReturns list of all currency balances with available, held, and reserved amounts for each.\n\nExample: Get the full portfolio overview before a portfolio review.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_balance_list",
+      "outputSchema": {
+        "$defs": {
+          "Balance": {
+            "properties": {
+              "available_to_withdraw": {
+                "default": "",
+                "type": "string"
+              },
+              "balance": {
+                "type": "string"
+              },
+              "credit_limit": {
+                "default": "",
+                "type": "string"
+              },
+              "credit_overdue_fee": {
+                "default": "",
+                "type": "string"
+              },
+              "credit_usage_fee": {
+                "default": "",
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "locked": {
+                "default": "",
+                "type": "string"
+              },
+              "order_locked": {
+                "default": "",
+                "type": "string"
+              },
+              "p2p_locked": {
+                "default": "",
+                "type": "string"
+              },
+              "withdraw_locked": {
+                "default": "",
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "balance",
+              "locked",
+              "order_locked",
+              "withdraw_locked",
+              "p2p_locked",
+              "credit_limit",
+              "available_to_withdraw",
+              "credit_usage_fee",
+              "credit_overdue_fee"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "balances": {
+            "items": {
+              "$ref": "#/$defs/Balance"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "balances"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Blockchains"
+      },
+      "description": "List supported blockchain networks for crypto deposits/withdrawals.\n\nReturns network names, confirmation requirements, and fee structures.\nUse before creating deposit addresses or withdrawals to select the correct chain.\n\nExample: List networks, then pass the matching chain name to tokenspot_create_deposit_address.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_blockchains",
+      "outputSchema": {
+        "$defs": {
+          "Blockchain": {
+            "properties": {
+              "explorer_address": {
+                "type": "string"
+              },
+              "explorer_transaction": {
+                "type": "string"
+              },
+              "hold_timeout_minutes": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "key": {
+                "type": "string"
+              },
+              "min_confirmations": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "key",
+              "explorer_transaction",
+              "explorer_address",
+              "min_confirmations",
+              "hold_timeout_minutes"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "blockchains": {
+            "items": {
+              "$ref": "#/$defs/Blockchain"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "blockchains"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Client IP"
+      },
+      "description": "Get your client IP address as seen by the TokenSpot server.\n\nUseful for IP whitelist configuration and network troubleshooting.\n\nExample: Fetch the outbound IP to add to an API-key allow-list.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_client_ip",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "client_ip": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_ip"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Code Details"
+      },
+      "description": "View TokenSpot code details by its ID (auth required).\n\nReturns code status, amount, currency, and creation/redemption info. The client_id is masked by default — set EXCHANGE_MASK_PII=false to see full values.\n\nExample: Get code details: id='999'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "TokenSpot code identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_code_details",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "client_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "default": null,
+            "description": "Present in create/deposit responses; absent from details/cancel responses.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_id",
+          "currency",
+          "amount",
+          "used",
+          "fee",
+          "created_at",
+          "used_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Code Fees"
+      },
+      "description": "Get TokenSpot code creation/redeeming fees (auth required).\n\nReturns fee percentages or fixed amounts for creating and redeeming TokenSpot codes by currency.\n\nExample: Check the fee schedule before creating a code.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_code_fees",
+      "outputSchema": {
+        "$defs": {
+          "CodeFee": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "deposit_fee": {
+                "type": "string"
+              },
+              "withdraw_fee": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "withdraw_fee",
+              "deposit_fee"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "fees": {
+            "items": {
+              "$ref": "#/$defs/CodeFee"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fees"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Code History"
+      },
+      "description": "Get TokenSpot code creation/redemption history (auth required).\n\nReturns all codes you've created or redeemed, with pagination and filters. Client IDs are masked by default — set EXCHANGE_MASK_PII=false to see full values.\nSupports optional pagination via `pagination` (`limit`, `order_by`, `start_time`, `end_time`, `start_id`, `end_id`). Omit `pagination` to use defaults: `limit=100`, `order_by=DESC`.\n\nExample: Get last 20 codes: pagination.limit=20",
+      "inputSchema": {
+        "$defs": {
+          "PaginationParams": {
+            "additionalProperties": false,
+            "description": "Pagination parameters common to history endpoints\n\nStrict like every param struct (the client speaks here): unknown keys\ninside the `pagination` object are rejected, not silently dropped — a\nhallucinated `pageSize` must fail loudly (`-32602`, model self-corrects)\nrather than run with the default limit while the model believes its\nparameter worked. serde's `deny_unknown_fields` does NOT propagate from\nouter structs, which is why this nested struct carries its own.\nNOTE: no `#[serde(flatten)]` may enter this tree — serde forbids the\nflatten + deny combination (outer or inner).",
+            "properties": {
+              "end_id": {
+                "default": null,
+                "description": "End ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_time": {
+                "default": null,
+                "description": "Filter by end time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "default": null,
+                "description": "Max number of records to return (max 1000)",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "order_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Sort order: 'ASC' or 'DESC' (default: DESC)"
+              },
+              "start_id": {
+                "default": null,
+                "description": "Start ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_time": {
+                "default": null,
+                "description": "Filter by start time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "SortOrder": {
+            "description": "Sort order for paginated queries.",
+            "enum": [
+              "DESC",
+              "ASC"
+            ],
+            "type": "string"
+          },
+          "StringBool": {
+            "description": "Boolean-as-string filter. Used in CodeHistoryParams.used and similar fields.",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "default": null,
+            "description": "Filter by currency",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pagination": {
+            "$ref": "#/$defs/PaginationParams",
+            "default": {
+              "end_id": null,
+              "end_time": null,
+              "limit": null,
+              "order_by": null,
+              "start_id": null,
+              "start_time": null
+            },
+            "description": "Pagination controls"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StringBool"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by usage status: 'true' or 'false'"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_code_history",
+      "outputSchema": {
+        "$defs": {
+          "TokenSpotCode": {
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "client_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "fee": {
+                "default": null,
+                "description": "Present in create/deposit responses; absent from details/cancel responses.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "masking_note": {
+                "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "boolean"
+              },
+              "used_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "client_id",
+              "currency",
+              "amount",
+              "used",
+              "fee",
+              "created_at",
+              "used_at"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "codes": {
+            "items": {
+              "$ref": "#/$defs/TokenSpotCode"
+            },
+            "type": "array"
+          },
+          "masking_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "codes"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Deposit Address"
+      },
+      "description": "Get crypto deposit address details by its ID (auth required).\n\nReturns the address string (masked as first4...last3 for crypto), network/chain, and creation info.\nSet EXCHANGE_MASK_ADDRESSES=false to see full addresses.\n\nExample: Get address with ID 123: id=123",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Deposit address identifier — number or ID string (decimal/hex),\nper the live API's documented number↔string drift.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_deposit_address",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blockchain": {
+            "description": "Blockchain network name (returned as `blockchain` by the API)",
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "default": null,
+            "description": "Present in create/history/last endpoints; absent from /deposit_address/info.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — never present on the upstream wire\n(`#[serde(default)]` absorbs its absence); set by the tool layer when\nmasking is active so client LLMs see why the address is abbreviated\nand how to obtain the full value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "blockchain",
+          "created_at",
+          "currency"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Deposit Addresses"
+      },
+      "description": "List all your crypto deposit addresses, filtered by currency or chain (auth required).\n\nAt least one of `chain` or `currency` MUST be provided — the API rejects unfiltered requests (500s).\nReturns matching deposit addresses. By default, addresses are masked (first4...last3 for crypto).\nSet EXCHANGE_MASK_ADDRESSES=false to see full addresses.\n\nExample: Get all BTC deposit addresses: currency='btc'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "default": null,
+            "description": "Filter by blockchain network (e.g. 'bitcoin', 'tron')",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "default": null,
+            "description": "Filter by currency (e.g. 'btc', 'usdt')",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_deposit_addresses",
+      "outputSchema": {
+        "$defs": {
+          "DepositAddress": {
+            "description": "Deposit address from the API.\nNote: API response uses `blockchain` field, but request params use `chain`.\n\nThe `currency` field rides as an `Option`: present in create/history/last\nresponses and — per the docs re-read — also shown on\n`/deposit_address/info` examples (earlier live observation saw it absent\nthere); the lenient default absorbs either wire shape.\n\nNote: The TokenSpot API docs show `id` as a JSON number, but the live\nAPI returns it as a hex string on the GET endpoints (e.g., `\"0123456789ABCD\"` — synthetic).\nThe id is opaque: this struct passes it through as a string in whatever\nform it arrives (hex verbatim, casing preserved; numbers stringified — no\nbase conversion), which also makes corruption by float-based consumers\n(>2^53 values) impossible. See README → \"Large IDs are strings\".",
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blockchain": {
+                "description": "Blockchain network name (returned as `blockchain` by the API)",
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "default": null,
+                "description": "Present in create/history/last endpoints; absent from /deposit_address/info.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "masking_note": {
+                "description": "Output-only masking disclosure — never present on the upstream wire\n(`#[serde(default)]` absorbs its absence); set by the tool layer when\nmasking is active so client LLMs see why the address is abbreviated\nand how to obtain the full value.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "address",
+              "blockchain",
+              "created_at",
+              "currency"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/$defs/DepositAddress"
+            },
+            "type": "array"
+          },
+          "masking_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "addresses"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Deposit History"
+      },
+      "description": "Get deposit history with pagination (auth required).\n\nReturns incoming deposits with status tracking (pending, confirmed, etc.). Addresses and transaction hashes are masked by default (crypto: first4...last3, fiat/bank: first6...last4 per PCI-DSS). Set EXCHANGE_MASK_ADDRESSES=false to see full data.\nSupports optional pagination via `pagination` (`limit`, `order_by`, `start_time`, `end_time`, `start_id`, `end_id`). Omit `pagination` to use defaults: `limit=100`, `order_by=DESC`.\n\nExample: Get last 20 BTC deposits: currency='btc', pagination.limit=20",
+      "inputSchema": {
+        "$defs": {
+          "DepositStatus": {
+            "description": "Deposit status as returned by the TokenSpot API",
+            "enum": [
+              "submitted",
+              "rejected",
+              "accepted",
+              "suspected",
+              "fraudulent",
+              "processing",
+              "pending",
+              "canceled",
+              "review"
+            ],
+            "type": "string"
+          },
+          "PaginationParams": {
+            "additionalProperties": false,
+            "description": "Pagination parameters common to history endpoints\n\nStrict like every param struct (the client speaks here): unknown keys\ninside the `pagination` object are rejected, not silently dropped — a\nhallucinated `pageSize` must fail loudly (`-32602`, model self-corrects)\nrather than run with the default limit while the model believes its\nparameter worked. serde's `deny_unknown_fields` does NOT propagate from\nouter structs, which is why this nested struct carries its own.\nNOTE: no `#[serde(flatten)]` may enter this tree — serde forbids the\nflatten + deny combination (outer or inner).",
+            "properties": {
+              "end_id": {
+                "default": null,
+                "description": "End ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_time": {
+                "default": null,
+                "description": "Filter by end time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "default": null,
+                "description": "Max number of records to return (max 1000)",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "order_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Sort order: 'ASC' or 'DESC' (default: DESC)"
+              },
+              "start_id": {
+                "default": null,
+                "description": "Start ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_time": {
+                "default": null,
+                "description": "Filter by start time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "SortOrder": {
+            "description": "Sort order for paginated queries.",
+            "enum": [
+              "DESC",
+              "ASC"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "default": null,
+            "description": "Filter by blockchain network",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "default": null,
+            "description": "Filter by currency",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pagination": {
+            "$ref": "#/$defs/PaginationParams",
+            "default": {
+              "end_id": null,
+              "end_time": null,
+              "limit": null,
+              "order_by": null,
+              "start_id": null,
+              "start_time": null
+            },
+            "description": "Pagination controls"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DepositStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by status: 'submitted', 'rejected', 'accepted', 'suspected', 'fraudulent', 'processing', 'pending', 'canceled', 'review'"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_deposit_history",
+      "outputSchema": {
+        "$defs": {
+          "Deposit": {
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "amount": {
+                "type": "string"
+              },
+              "block_number": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "chain": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "confirmations": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "fee": {
+                "type": "string"
+              },
+              "gateway_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "masking_note": {
+                "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "txid": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "$ref": "#/$defs/DepositType"
+              }
+            },
+            "required": [
+              "id",
+              "currency",
+              "type",
+              "amount",
+              "fee",
+              "txid",
+              "block_number",
+              "confirmations",
+              "status",
+              "chain",
+              "address",
+              "created_at",
+              "completed_at",
+              "gateway_type"
+            ],
+            "type": "object"
+          },
+          "DepositType": {
+            "description": "Type of deposit: coin (cryptocurrency) or fiat.",
+            "oneOf": [
+              {
+                "enum": [
+                  "coin",
+                  "fiat"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "description": "Forward-compatible fallback: response-side enum only.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "deposits": {
+            "items": {
+              "$ref": "#/$defs/Deposit"
+            },
+            "type": "array"
+          },
+          "masking_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deposits"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Deposit Info"
+      },
+      "description": "Get details of a specific deposit by ID or transaction hash (auth required).\n\nProvide either 'id' (deposit record ID) or 'txid' (blockchain transaction hash).\nWhen providing `id` or `txid`, the value must not be an empty string.\nAddresses and txid are masked by default (crypto: first4...last3, fiat: first6...last4 per PCI-DSS). Set EXCHANGE_MASK_ADDRESSES=false to see full data.\n\nExample: Get deposit by transaction hash: txid='abc123...'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "default": null,
+            "description": "Deposit ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "txid": {
+            "default": null,
+            "description": "Blockchain transaction ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_deposit_info",
+      "outputSchema": {
+        "$defs": {
+          "DepositType": {
+            "description": "Type of deposit: coin (cryptocurrency) or fiat.",
+            "oneOf": [
+              {
+                "enum": [
+                  "coin",
+                  "fiat"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "description": "Forward-compatible fallback: response-side enum only.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "block_number": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmations": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string"
+          },
+          "gateway_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "txid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/$defs/DepositType"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "type",
+          "amount",
+          "fee",
+          "txid",
+          "block_number",
+          "confirmations",
+          "status",
+          "chain",
+          "address",
+          "created_at",
+          "completed_at",
+          "gateway_type"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Depth"
+      },
+      "description": "Get order book depth (asks/bids) for a trading pair.\n\nReturns current buy (bids) and sell (asks) orders in the order book. Use for analyzing market liquidity and supply/demand.\n\nExample: Get order book for BTC/USDT: symbol='btcusdt'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "description": "Trading pair symbol, e.g. 'btcusd', 'ethusdt'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_depth",
+      "outputSchema": {
+        "$defs": {
+          "DepthEntry": {
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "volume": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "price",
+              "volume",
+              "amount"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "asks": {
+            "items": {
+              "$ref": "#/$defs/DepthEntry"
+            },
+            "type": "array"
+          },
+          "bids": {
+            "items": {
+              "$ref": "#/$defs/DepthEntry"
+            },
+            "type": "array"
+          },
+          "timestamp": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "timestamp",
+          "asks",
+          "bids"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Fiat Methods"
+      },
+      "description": "Get available fiat deposit/withdrawal methods for a currency (auth required).\n\nReturns supported payment methods (bank cards, transfers, etc.) for fiat currency operations.\n\nExample: Get USD deposit/withdrawal methods: currency='usd'",
+      "inputSchema": {
+        "$defs": {
+          "FiatDirection": {
+            "description": "Fiat operation direction filter.",
+            "enum": [
+              "deposit",
+              "withdraw"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "Currency code, e.g. 'usd', 'eur'",
+            "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FiatDirection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Direction filter: 'deposit' or 'withdraw'"
+          }
+        },
+        "required": [
+          "currency"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_fiat_methods",
+      "outputSchema": {
+        "$defs": {
+          "FiatMethod": {
+            "description": "Fiat deposit/withdrawal method.\n\nThe `description` and `instructions` fields are documented as required\nin the TokenSpot API docs but may be omitted by the live API. Both are\nmarked `#[serde(default)]` to handle this gracefully.",
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "description": {
+                "default": "",
+                "type": "string"
+              },
+              "direction": {
+                "type": "string"
+              },
+              "fee": {
+                "type": "string"
+              },
+              "fee_fixed": {
+                "type": "string"
+              },
+              "fee_limit": {
+                "type": "string"
+              },
+              "id": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "instructions": {
+                "default": "",
+                "type": "string"
+              },
+              "max_amount": {
+                "type": "string"
+              },
+              "min_amount": {
+                "type": "string"
+              },
+              "rounding": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "direction",
+              "currency",
+              "title",
+              "description",
+              "instructions",
+              "min_amount",
+              "max_amount",
+              "rounding",
+              "fee",
+              "fee_fixed",
+              "fee_limit"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/$defs/FiatMethod"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "methods"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Kline"
+      },
+      "description": "Get candlestick/kline chart data for a trading pair.\n\nReturns OHLCV data (open, high, low, close, volume) for technical analysis.\nUse period parameter for timeframe. Valid period values (in minutes): 1, 5, 15, 30, 60 (1hr), 120, 240 (4hr), 360, 720, 1440 (daily), 4320, 10080 (weekly).\n⚠️ Live-API quirk: the upstream ignores `limit` on this endpoint and returns ~100 candles regardless — bound your result with `time_from`/`time_to` instead. The parameter is still validated and forwarded.\nNumeric fields (close, high, low, open, volume) are serialized as decimal strings for exact precision. Cast to a decimal type (e.g., BigDecimal, Decimal) before arithmetic.\n\nExample: Get daily BTC/USDT candles for the last 30 periods: symbol='btcusdt', period=1440, limit=30",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": null,
+            "description": "Number of data points to return",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "period": {
+            "default": null,
+            "description": "Candlestick period in minutes: 1, 5, 15, 30, 60, 120, 240, 360, 720, 1440, 4320, 10080",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "Trading pair symbol, e.g. 'btcusd', 'ethusdt'",
+            "type": "string"
+          },
+          "time_from": {
+            "default": null,
+            "description": "Start time as UNIX timestamp in seconds",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time_to": {
+            "default": null,
+            "description": "End time as UNIX timestamp in seconds",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_kline",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "Kline": {
+            "properties": {
+              "close": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "high": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "low": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "open": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "time": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "volume": {
+                "$ref": "#/$defs/DecimalNumber"
+              }
+            },
+            "required": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "time",
+              "volume"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "klines": {
+            "items": {
+              "$ref": "#/$defs/Kline"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "klines"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Kline Pending"
+      },
+      "description": "Get candlesticks with pending (incomplete) current period data.\n\nLike tokenspot_get_kline but includes the currently forming candle with pending trades. Useful for real-time analysis.\nValid period values (in minutes): 1, 5, 15, 30, 60 (1hr), 120, 240 (4hr), 360, 720, 1440 (daily), 4320, 10080 (weekly).\n⚠️ Live-API quirk: the upstream ignores `limit` on the kline endpoints and returns ~100 candles regardless — bound your result with `time_from`/`time_to` instead. The parameter is still validated and forwarded.\nNumeric fields (close, high, low, open, volume) are serialized as decimal strings for exact precision. Cast to a decimal type (e.g., BigDecimal, Decimal) before arithmetic.\n\nExample: Get pending 1-hour candle for BTC/USDT: symbol='btcusdt', period=60, trade_id=0",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": null,
+            "description": "Number of data points to return",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "period": {
+            "default": null,
+            "description": "Candlestick period in minutes: 1, 5, 15, 30, 60, 120, 240, 360, 720, 1440, 4320, 10080",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "Trading pair symbol, e.g. 'btcusd', 'ethusdt'",
+            "type": "string"
+          },
+          "time_from": {
+            "default": null,
+            "description": "Start time as UNIX timestamp in seconds",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time_to": {
+            "default": null,
+            "description": "End time as UNIX timestamp in seconds",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trade_id": {
+            "description": "Trade ID to start from",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symbol",
+          "trade_id"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_kline_pending",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "Kline": {
+            "properties": {
+              "close": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "high": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "low": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "open": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "time": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "volume": {
+                "$ref": "#/$defs/DecimalNumber"
+              }
+            },
+            "required": [
+              "close",
+              "high",
+              "low",
+              "open",
+              "time",
+              "volume"
+            ],
+            "type": "object"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "PendingTrade": {
+            "description": "A trade within pending kline data. Fields are all optional because\nthe API documentation does not formally specify the structure.",
+            "properties": {
+              "amount": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "default": null,
+                "description": "Trade identifier (same 56-bit class as `MarketTrade.id`) — serialized\nas a JSON *string*; input accepts numbers or strings.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "side": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OrderSide"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "total": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "price",
+              "amount",
+              "total",
+              "side",
+              "created_at"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "k": {
+            "items": {
+              "$ref": "#/$defs/Kline"
+            },
+            "type": "array"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/$defs/PendingTrade"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "k",
+          "trades"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Market Trades"
+      },
+      "description": "Get recent market trades for a trading pair.\n\nReturns publicly visible trades executed on the spot market. Useful for analyzing recent trading activity and price movements.\nSupports optional pagination via `pagination` (`limit`, `order_by`, `start_time`, `end_time`, `start_id`, `end_id`). Omit `pagination` to use defaults: `limit=100`, `order_by=DESC`.\n\nExample: Get last 50 trades for BTC/USDT: symbol='btcusdt', pagination.limit=50",
+      "inputSchema": {
+        "$defs": {
+          "PaginationParams": {
+            "additionalProperties": false,
+            "description": "Pagination parameters common to history endpoints\n\nStrict like every param struct (the client speaks here): unknown keys\ninside the `pagination` object are rejected, not silently dropped — a\nhallucinated `pageSize` must fail loudly (`-32602`, model self-corrects)\nrather than run with the default limit while the model believes its\nparameter worked. serde's `deny_unknown_fields` does NOT propagate from\nouter structs, which is why this nested struct carries its own.\nNOTE: no `#[serde(flatten)]` may enter this tree — serde forbids the\nflatten + deny combination (outer or inner).",
+            "properties": {
+              "end_id": {
+                "default": null,
+                "description": "End ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_time": {
+                "default": null,
+                "description": "Filter by end time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "default": null,
+                "description": "Max number of records to return (max 1000)",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "order_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Sort order: 'ASC' or 'DESC' (default: DESC)"
+              },
+              "start_id": {
+                "default": null,
+                "description": "Start ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_time": {
+                "default": null,
+                "description": "Filter by start time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "SortOrder": {
+            "description": "Sort order for paginated queries.",
+            "enum": [
+              "DESC",
+              "ASC"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pagination": {
+            "$ref": "#/$defs/PaginationParams",
+            "default": {
+              "end_id": null,
+              "end_time": null,
+              "limit": null,
+              "order_by": null,
+              "start_id": null,
+              "start_time": null
+            },
+            "description": "Pagination controls"
+          },
+          "symbol": {
+            "description": "Trading pair symbol, e.g. 'btcusd', 'ethusdt'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_market_trades",
+      "outputSchema": {
+        "$defs": {
+          "MarketTrade": {
+            "description": "Market trade from the public API.\n\nNote: The TokenSpot API docs show `id` as a JSON number, but the live\nAPI returns it as a string. Both shapes deserialize via the lenient\nID visitor.",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "id": {
+                "description": "Trade identifier — opaque; passed through as a string in its native\nwire form (hex on the live API; numbers stringify), so float-based\nconsumers cannot corrupt these >2^53 values (see README →\n\"Large IDs are strings\").",
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "total": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "price",
+              "amount",
+              "total",
+              "symbol",
+              "created_at"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "trades": {
+            "items": {
+              "$ref": "#/$defs/MarketTrade"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "trades"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Markets"
+      },
+      "description": "Get a list of all available trading markets on TokenSpot exchange.\n\nReturns market symbols, trading pairs, and price/tick information.\nNo authentication required — this is a public endpoint.\nUse this to discover valid symbol values (e.g., 'btcusd', 'ethusd') before querying other endpoints.\n\nExample: List all pairs, then pick a symbol for tokenspot_get_depth or tokenspot_get_kline.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_markets",
+      "outputSchema": {
+        "$defs": {
+          "Market": {
+            "properties": {
+              "ask_unit": {
+                "type": "string"
+              },
+              "bid_unit": {
+                "type": "string"
+              },
+              "maker_fee": {
+                "type": "string"
+              },
+              "min_ask": {
+                "type": "string"
+              },
+              "min_bid": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "taker_fee": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol",
+              "name",
+              "ask_unit",
+              "bid_unit",
+              "min_ask",
+              "min_bid",
+              "maker_fee",
+              "taker_fee"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "markets": {
+            "items": {
+              "$ref": "#/$defs/Market"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "markets"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get My Trades"
+      },
+      "description": "Get your personal trade history (auth required).\n\nReturns your executed trades with pagination support. Filter by trading pair symbol and time range.\nSupports optional pagination via `pagination` (`limit`, `order_by`, `start_time`, `end_time`, `start_id`, `end_id`). Omit `pagination` to use defaults: `limit=100`, `order_by=DESC`.\nWhen providing `symbol`, it must be lowercase (e.g., 'btcusd', not 'BTCUSD').\nNote: the `side` field returns 'sell' or 'buy' (not 'ask'/'bid').\n\nExample: Get last 20 trades for BTC/USD: symbol='btcusd', pagination.limit=20",
+      "inputSchema": {
+        "$defs": {
+          "PaginationParams": {
+            "additionalProperties": false,
+            "description": "Pagination parameters common to history endpoints\n\nStrict like every param struct (the client speaks here): unknown keys\ninside the `pagination` object are rejected, not silently dropped — a\nhallucinated `pageSize` must fail loudly (`-32602`, model self-corrects)\nrather than run with the default limit while the model believes its\nparameter worked. serde's `deny_unknown_fields` does NOT propagate from\nouter structs, which is why this nested struct carries its own.\nNOTE: no `#[serde(flatten)]` may enter this tree — serde forbids the\nflatten + deny combination (outer or inner).",
+            "properties": {
+              "end_id": {
+                "default": null,
+                "description": "End ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_time": {
+                "default": null,
+                "description": "Filter by end time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "default": null,
+                "description": "Max number of records to return (max 1000)",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "order_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Sort order: 'ASC' or 'DESC' (default: DESC)"
+              },
+              "start_id": {
+                "default": null,
+                "description": "Start ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_time": {
+                "default": null,
+                "description": "Filter by start time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "SortOrder": {
+            "description": "Sort order for paginated queries.",
+            "enum": [
+              "DESC",
+              "ASC"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pagination": {
+            "$ref": "#/$defs/PaginationParams",
+            "default": {
+              "end_id": null,
+              "end_time": null,
+              "limit": null,
+              "order_by": null,
+              "start_id": null,
+              "start_time": null
+            },
+            "description": "Pagination controls"
+          },
+          "symbol": {
+            "default": null,
+            "description": "Trading pair symbol filter (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_my_trades",
+      "outputSchema": {
+        "$defs": {
+          "MyTrade": {
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "fee": {
+                "type": "string"
+              },
+              "fee_size": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "is_maker": {
+                "type": "boolean"
+              },
+              "order_id": {
+                "description": "Order identifier — opaque; passed through as a string in its native\nwire form (hex on the live API; see README → \"Large IDs are strings\").",
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "side": {
+                "$ref": "#/$defs/OrderSide"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "total": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "order_id",
+              "symbol",
+              "is_maker",
+              "price",
+              "amount",
+              "total",
+              "fee",
+              "fee_size",
+              "created_at",
+              "side"
+            ],
+            "type": "object"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "trades": {
+            "items": {
+              "$ref": "#/$defs/MyTrade"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "trades"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Order History"
+      },
+      "description": "Get order history with pagination and filters (auth required).\n\nReturns all orders (open, filled, canceled) for a trading pair. Use status filter to narrow results.\nSymbol must be lowercase (e.g., 'btcusd', not 'BTCUSD').\nSupports optional pagination via `pagination` (`limit`, `order_by`, `start_time`, `end_time`, `start_id`, `end_id`). Omit `pagination` to use defaults: `limit=100`, `order_by=DESC`.\nNote: the `side` field returns 'ask' or 'bid' (not 'sell'/'buy'). The `avg_price` field in each order is a decimal string — cast to a decimal type before arithmetic.\n\nExample: Get last 20 cancelled orders for BTC/USD: symbol='btcusd', status='canceled', pagination.limit=20",
+      "inputSchema": {
+        "$defs": {
+          "OrderStatusFilter": {
+            "description": "Order status filter for query parameters.\nUnlike `OrderStatus` (which matches API response values with `snake_case`),\nthis enum uses the exact values expected by the order history filter endpoint.",
+            "enum": [
+              "new",
+              "canceled",
+              "filled",
+              "partially filled"
+            ],
+            "type": "string"
+          },
+          "PaginationParams": {
+            "additionalProperties": false,
+            "description": "Pagination parameters common to history endpoints\n\nStrict like every param struct (the client speaks here): unknown keys\ninside the `pagination` object are rejected, not silently dropped — a\nhallucinated `pageSize` must fail loudly (`-32602`, model self-corrects)\nrather than run with the default limit while the model believes its\nparameter worked. serde's `deny_unknown_fields` does NOT propagate from\nouter structs, which is why this nested struct carries its own.\nNOTE: no `#[serde(flatten)]` may enter this tree — serde forbids the\nflatten + deny combination (outer or inner).",
+            "properties": {
+              "end_id": {
+                "default": null,
+                "description": "End ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_time": {
+                "default": null,
+                "description": "Filter by end time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "default": null,
+                "description": "Max number of records to return (max 1000)",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "order_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Sort order: 'ASC' or 'DESC' (default: DESC)"
+              },
+              "start_id": {
+                "default": null,
+                "description": "Start ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_time": {
+                "default": null,
+                "description": "Filter by start time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "SortOrder": {
+            "description": "Sort order for paginated queries.",
+            "enum": [
+              "DESC",
+              "ASC"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pagination": {
+            "$ref": "#/$defs/PaginationParams",
+            "default": {
+              "end_id": null,
+              "end_time": null,
+              "limit": null,
+              "order_by": null,
+              "start_id": null,
+              "start_time": null
+            },
+            "description": "Pagination controls"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OrderStatusFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by status: 'new', 'canceled', 'filled', 'partially filled'"
+          },
+          "symbol": {
+            "description": "Trading pair symbol, e.g. 'btcusd', 'ethusdt'",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_order_history",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "Order": {
+            "properties": {
+              "avg_price": {
+                "$ref": "#/$defs/DecimalNumber"
+              },
+              "client_order_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "executed_amount": {
+                "type": "string"
+              },
+              "executed_volume": {
+                "type": "string"
+              },
+              "funds_fee": {
+                "type": "string"
+              },
+              "funds_received": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "quote_amount": {
+                "type": "string"
+              },
+              "remaining_volume": {
+                "type": "string"
+              },
+              "side": {
+                "$ref": "#/$defs/OrderSide"
+              },
+              "status": {
+                "$ref": "#/$defs/OrderStatus"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "trades_count": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": {
+                "$ref": "#/$defs/OrderType"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "volume": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "client_order_id",
+              "symbol",
+              "remaining_volume",
+              "executed_volume",
+              "volume",
+              "side",
+              "type",
+              "status",
+              "price",
+              "funds_received",
+              "funds_fee",
+              "trades_count",
+              "avg_price",
+              "executed_amount",
+              "quote_amount",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "OrderStatus": {
+            "description": "Order status as returned by the TokenSpot API.\n\n`Unknown`: forward-compatible fallback — a new upstream\nstatus string deserializes to `Unknown` instead of failing the whole\n`Order` response. Input filters (`OrderStatusFilter`) stay strict.",
+            "enum": [
+              "new",
+              "canceled",
+              "filled",
+              "partially filled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "OrderType": {
+            "description": "Order type: market or limit",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/$defs/Order"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Order Info"
+      },
+      "description": "Get order details by ID or client_order_id (auth required).\n\nReturns order status, filled amount, price, and other details. Provide either 'id' or 'client_order_id'.\nWhen providing `id` or `client_order_id`, the value must not be an empty string.\nNote: the `side` field returns 'ask' or 'bid' (not 'sell'/'buy'). The `avg_price` field is a decimal string for exact precision — cast to a decimal type before arithmetic.\n\nExample: Get order by ID: id='12345'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "client_order_id": {
+            "default": null,
+            "description": "Client-assigned order ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "default": null,
+            "description": "Exchange order ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_order_info",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "OrderStatus": {
+            "description": "Order status as returned by the TokenSpot API.\n\n`Unknown`: forward-compatible fallback — a new upstream\nstatus string deserializes to `Unknown` instead of failing the whole\n`Order` response. Input filters (`OrderStatusFilter`) stay strict.",
+            "enum": [
+              "new",
+              "canceled",
+              "filled",
+              "partially filled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "OrderType": {
+            "description": "Order type: market or limit",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "avg_price": {
+            "$ref": "#/$defs/DecimalNumber"
+          },
+          "client_order_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "executed_amount": {
+            "type": "string"
+          },
+          "executed_volume": {
+            "type": "string"
+          },
+          "funds_fee": {
+            "type": "string"
+          },
+          "funds_received": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "quote_amount": {
+            "type": "string"
+          },
+          "remaining_volume": {
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/$defs/OrderSide"
+          },
+          "status": {
+            "$ref": "#/$defs/OrderStatus"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "trades_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/$defs/OrderType"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_order_id",
+          "symbol",
+          "remaining_volume",
+          "executed_volume",
+          "volume",
+          "side",
+          "type",
+          "status",
+          "price",
+          "funds_received",
+          "funds_fee",
+          "trades_count",
+          "avg_price",
+          "executed_amount",
+          "quote_amount",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Server Time"
+      },
+      "description": "Get the TokenSpot server timestamp.\n\nReturns current server time as an ISO-8601 string (e.g. '2026-10-29T20:06:53+00:00' — live-observed; the docs say milliseconds but the wire returns ISO-8601). Useful for debugging time sync issues or validating API connectivity.\n\nExample: Sanity-check connectivity and clock skew before signed requests.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_server_time",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "server_time": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Withdraw Fees"
+      },
+      "description": "Get current cryptocurrency withdrawal fees.\n\nReturns per-currency withdrawal fees for all supported coins. Use before initiating a withdrawal to estimate costs.\n\nThe fee is charged on top of a withdrawal's `amount`: the recipient receives `amount` while the balance is debited `amount + fee`.\n\nExample: Look up the BTC withdrawal fee before calling tokenspot_create_withdrawal.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_get_withdraw_fees",
+      "outputSchema": {
+        "$defs": {
+          "WithdrawFee": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "fee": {
+                "items": {
+                  "$ref": "#/$defs/WithdrawFeeEntry"
+                },
+                "type": "array"
+              },
+              "min_amount": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "min_amount",
+              "fee"
+            ],
+            "type": "object"
+          },
+          "WithdrawFeeEntry": {
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "fees": {
+            "items": {
+              "$ref": "#/$defs/WithdrawFee"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fees"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Withdrawal History"
+      },
+      "description": "Get withdrawal history with pagination and filters (auth required).\n\nReturns outgoing withdrawals with status tracking. Filter by currency, chain, or state.\nWithdrawal addresses in results are masked by default (first4...last3, crypto masking). Set EXCHANGE_MASK_ADDRESSES=false to see full addresses.\nSupports optional pagination via `pagination` (`limit`, `order_by`, `start_time`, `end_time`, `start_id`, `end_id`). Omit `pagination` to use defaults: `limit=100`, `order_by=DESC`.\n\nExample: Get last 20 BTC withdrawals: currency='btc', pagination.limit=20",
+      "inputSchema": {
+        "$defs": {
+          "PaginationParams": {
+            "additionalProperties": false,
+            "description": "Pagination parameters common to history endpoints\n\nStrict like every param struct (the client speaks here): unknown keys\ninside the `pagination` object are rejected, not silently dropped — a\nhallucinated `pageSize` must fail loudly (`-32602`, model self-corrects)\nrather than run with the default limit while the model believes its\nparameter worked. serde's `deny_unknown_fields` does NOT propagate from\nouter structs, which is why this nested struct carries its own.\nNOTE: no `#[serde(flatten)]` may enter this tree — serde forbids the\nflatten + deny combination (outer or inner).",
+            "properties": {
+              "end_id": {
+                "default": null,
+                "description": "End ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_time": {
+                "default": null,
+                "description": "Filter by end time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "default": null,
+                "description": "Max number of records to return (max 1000)",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "order_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Sort order: 'ASC' or 'DESC' (default: DESC)"
+              },
+              "start_id": {
+                "default": null,
+                "description": "Start ID for cursor-based pagination",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_time": {
+                "default": null,
+                "description": "Filter by start time (ISO 8601 datetime string)",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "SortOrder": {
+            "description": "Sort order for paginated queries.",
+            "enum": [
+              "DESC",
+              "ASC"
+            ],
+            "type": "string"
+          },
+          "WithdrawalStatus": {
+            "description": "Withdrawal status as returned by the TokenSpot API",
+            "enum": [
+              "prepared",
+              "submitted",
+              "rejected",
+              "accepted",
+              "suspected",
+              "processing",
+              "pending",
+              "queued",
+              "succeed",
+              "canceled",
+              "failed",
+              "review",
+              "confirming",
+              "blocked"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "default": null,
+            "description": "Filter by blockchain network",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "default": null,
+            "description": "Filter by currency",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pagination": {
+            "$ref": "#/$defs/PaginationParams",
+            "default": {
+              "end_id": null,
+              "end_time": null,
+              "limit": null,
+              "order_by": null,
+              "start_id": null,
+              "start_time": null
+            },
+            "description": "Pagination controls"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WithdrawalStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by status: 'prepared', 'submitted', 'rejected', 'accepted', 'suspected', 'processing', 'pending', 'queued', 'succeed', 'canceled', 'failed', 'review', 'confirming', 'blocked'"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tokenspot_get_withdrawal_history",
+      "outputSchema": {
+        "$defs": {
+          "Withdrawal": {
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "amount": {
+                "type": "string"
+              },
+              "block_number": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "chain": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "fee": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "masking_note": {
+                "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "memo": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "txid": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "currency",
+              "amount",
+              "fee",
+              "address",
+              "memo",
+              "status",
+              "chain",
+              "txid",
+              "block_number",
+              "created_at",
+              "updated_at",
+              "completed_at"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "masking_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawals": {
+            "items": {
+              "$ref": "#/$defs/Withdrawal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "withdrawals"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get Withdrawal Info"
+      },
+      "description": "Get details of a specific withdrawal by ID (auth required).\n\nReturns withdrawal status, amount, fee, and blockchain transaction info.\nThe withdrawal address is masked by default (first4...last3, crypto masking). Set EXCHANGE_MASK_ADDRESSES=false to see full addresses.\n`id` must be a non-empty withdrawal identifier.\n\nExample: Get withdrawal with ID: id='67890'",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Withdrawal identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_get_withdrawal_info",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "block_number": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "masking_note": {
+            "description": "Output-only masking disclosure — see `DepositAddress::masking_note`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memo": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "txid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "amount",
+          "fee",
+          "address",
+          "memo",
+          "status",
+          "chain",
+          "txid",
+          "block_number",
+          "created_at",
+          "updated_at",
+          "completed_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "title": "Place Order"
+      },
+      "description": "⚠️ DESTRUCTIVE: places a real order on your account — confirm every parameter with the user before calling. Verified against the live API (order placement); request/response types follow the live wire. See the repo README for details.\n\nPlace a buy or sell order on the TokenSpot spot market (auth required).\n\n⚠️ DESTRUCTIVE ACTION: Places a real order on the exchange. Funds will be committed. Volume/side/price must be exact — orders cannot be reversed automatically.\n\nSupports market orders (immediate execution at current price) and limit orders (execute when price reaches target).\nThe input `side` parameter accepts 'buy' or 'sell'. The response `side` field returns 'ask' or 'bid' (the API uses different naming for input vs. response).\nThe `avg_price` field is a decimal string for exact precision — cast to a decimal type before arithmetic.\n\nExamples:\n- Market buy 100 USDT of BTC: symbol='btcusdt', side='buy', type='market', volume='100', volume_unit='quote'\n- Limit sell 0.01 BTC at 65000 USDT: symbol='btcusdt', side='sell', type='limit', volume='0.01', volume_unit='base', price='65000'\n\nNotes:\n- For limit orders: (buy + base volume_unit) and (sell + quote volume_unit) combinations are NOT allowed\n- volume_unit='quote' means volume is in the counter currency (e.g., USDT spent)\n- volume_unit='base' means volume is in the base currency (e.g., BTC amount)\n\n⚠️ TIMEOUT WARNING: This tool has a 30-second HTTP timeout. If the API takes longer, you may receive a timeout error even though the order was successfully placed. If you get a timeout or connection error, use tokenspot_get_order_info or tokenspot_get_order_history to verify whether the order was created before retrying.\n\n💡 IDEMPOTENCY: Providing a `client_order_id` enables automatic retry on transient errors (timeouts, connection failures). Without it, the tool will NOT retry to avoid duplicate orders.",
+      "inputSchema": {
+        "$defs": {
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "OrderType": {
+            "description": "Order type: market or limit",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          },
+          "VolumeUnit": {
+            "description": "Volume unit: base (asset being sold) or quote (asset being bought)",
+            "enum": [
+              "base",
+              "quote"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "client_order_id": {
+            "default": null,
+            "description": "Custom client-assigned order ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "default": null,
+            "description": "Price (required for limit orders)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "$ref": "#/$defs/OrderSide",
+            "description": "Order side"
+          },
+          "symbol": {
+            "description": "Trading pair symbol, e.g. 'btcusd', 'ethusdt'",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/OrderType",
+            "description": "Order type"
+          },
+          "volume": {
+            "description": "Order volume/amount",
+            "type": "string"
+          },
+          "volume_unit": {
+            "$ref": "#/$defs/VolumeUnit",
+            "description": "Volume unit: base (asset being sold) or quote (asset being bought)"
+          }
+        },
+        "required": [
+          "symbol",
+          "side",
+          "volume",
+          "type",
+          "volume_unit"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_place_order",
+      "outputSchema": {
+        "$defs": {
+          "DecimalNumber": {
+            "description": "Exact decimal value serialized as string to avoid IEEE 754 f64 precision loss. Clients should cast this string to a decimal type for arithmetic (e.g., BigDecimal, Decimal).",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?(E-?[0-9]+)?$",
+            "type": "string"
+          },
+          "OrderSide": {
+            "description": "Order side with dual-schema deserialization.\n\nThe TokenSpot API uses TWO different naming conventions depending on the endpoint:\n- sell / buy — POST /spot/order (input params), GET /spot/my_trades\n- ask / bid — POST /spot/order (response), GET /spot/order_history,\n  GET /spot/order_info, POST /spot/cancel_order\n\nThis enum accepts both via serde aliases so the MCP client sees a single schema.\nSerialization always produces \"buy\" / \"sell\".",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "OrderStatus": {
+            "description": "Order status as returned by the TokenSpot API.\n\n`Unknown`: forward-compatible fallback — a new upstream\nstatus string deserializes to `Unknown` instead of failing the whole\n`Order` response. Input filters (`OrderStatusFilter`) stay strict.",
+            "enum": [
+              "new",
+              "canceled",
+              "filled",
+              "partially filled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "OrderType": {
+            "description": "Order type: market or limit",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "avg_price": {
+            "$ref": "#/$defs/DecimalNumber"
+          },
+          "client_order_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "executed_amount": {
+            "type": "string"
+          },
+          "executed_volume": {
+            "type": "string"
+          },
+          "funds_fee": {
+            "type": "string"
+          },
+          "funds_received": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "quote_amount": {
+            "type": "string"
+          },
+          "remaining_volume": {
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/$defs/OrderSide"
+          },
+          "status": {
+            "$ref": "#/$defs/OrderStatus"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "trades_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/$defs/OrderType"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_order_id",
+          "symbol",
+          "remaining_volume",
+          "executed_volume",
+          "volume",
+          "side",
+          "type",
+          "status",
+          "price",
+          "funds_received",
+          "funds_fee",
+          "trades_count",
+          "avg_price",
+          "executed_amount",
+          "quote_amount",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "WebSocket Status"
+      },
+      "description": "Get WebSocket connection status and active stream subscriptions.\n\nShows current connection state, subscribed streams, the consecutive-connect-failure streak, and cached data counts.\nUse this to check if the real-time data feed is active.\n\nExample: Check connection state and cache counts before reading cached market resources.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "tokenspot_ws_status",
+      "outputSchema": {
+        "$defs": {
+          "WsCacheCounts": {
+            "properties": {
+              "dropped_messages": {
+                "description": "Count of WS messages that failed deserialization (schema mismatches).\nUseful for diagnosing cache-stay-empty issues.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "klines": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "last_dropped_at_ms": {
+                "description": "Unix-millis timestamp of the most recent dropped message,\nor `null` if nothing was ever dropped.\nPairs with `dropped_messages` to distinguish \"stale failures\" from\nan ongoing schema mismatch.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "orderbooks": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tickers": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "trades": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "tickers",
+              "orderbooks",
+              "klines",
+              "trades",
+              "dropped_messages",
+              "last_dropped_at_ms"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "cache": {
+            "$ref": "#/$defs/WsCacheCounts",
+            "description": "Cache counts per data type"
+          },
+          "consecutive_failures": {
+            "description": "Consecutive failed WebSocket connect attempts (0 = last attempt succeeded).\nDistinguishes \"quiet and healthy\" from \"quiet and dead\" now that stdio\nmode demotes reconnect chatter to debug.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Connection status string",
+            "type": "string"
+          },
+          "subscriptions": {
+            "description": "Currently active stream subscriptions",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "subscriptions",
+          "consecutive_failures",
+          "cache"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "WebSocket Subscribe"
+      },
+      "description": "Subscribe to WebSocket streams for real-time data.\n\nAdds streams to the active subscription set. The WebSocket client will reconnect with the updated streams.\nCommon streams: 'ext_markets' (all trades), '{pair}' for ticker+orderbook (e.g., 'btcusdt'), '{pair}-kline-{interval}' for klines — valid WS intervals: 1m, 5m, 15m, 1h, 4h, 1d only (e.g., 'btcusdt-kline-1m'; use tokenspot_get_kline for other periods).\nNOTE: Triggers a WebSocket reconnection.\n\nExample: Subscribe to BTC/USDT ticker + 1m klines: streams=['btcusdt', 'btcusdt-kline-1m']",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "streams": {
+            "description": "WebSocket stream names to subscribe/unsubscribe (e.g., \"btcusdt\", \"btcusdt-kline-1m\", \"ext_markets\")",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "streams"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_ws_subscribe",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "all_subscriptions": {
+            "description": "All currently active subscriptions",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "Human-readable message",
+            "type": "string"
+          },
+          "streams_affected": {
+            "description": "Streams that were *actually* added or removed (a no-op unsubscribe reports none)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "message",
+          "streams_affected",
+          "all_subscriptions"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "WebSocket Unsubscribe"
+      },
+      "description": "Unsubscribe from WebSocket streams.\n\nRemoves streams from the active subscription set. The WebSocket client will reconnect without these streams.\nNOTE: Triggers a WebSocket reconnection.\n\nExample: Stop a kline feed: streams=['btcusdt-kline-1m']",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "streams": {
+            "description": "WebSocket stream names to subscribe/unsubscribe (e.g., \"btcusdt\", \"btcusdt-kline-1m\", \"ext_markets\")",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "streams"
+        ],
+        "type": "object"
+      },
+      "name": "tokenspot_ws_unsubscribe",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "all_subscriptions": {
+            "description": "All currently active subscriptions",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "Human-readable message",
+            "type": "string"
+          },
+          "streams_affected": {
+            "description": "Streams that were *actually* added or removed (a no-op unsubscribe reports none)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "message",
+          "streams_affected",
+          "all_subscriptions"
+        ],
+        "type": "object"
+      }
+    }
+  ]
+}

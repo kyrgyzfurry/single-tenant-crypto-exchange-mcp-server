@@ -1,0 +1,1 @@
+tokenspot://market/btcusd

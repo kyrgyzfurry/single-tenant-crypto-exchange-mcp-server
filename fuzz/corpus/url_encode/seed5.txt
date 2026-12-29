@@ -1,0 +1,4 @@
+symbol
+btcusd
+limit
+100

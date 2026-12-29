@@ -1,0 +1,13 @@
+# Promotion probe — NOT read by rustup (it only recognizes files named
+# exactly rust-toolchain / rust-toolchain.toml). This carries the moving
+# stable channel with the same components as the active pin: it is the
+# "latest safe toolchain" candidate, verified before any bump.
+#
+# Ritual (full detail in CONTRIBUTING -> Toolchains):
+#   cp rust-toolchain.latest.toml rust-toolchain.toml
+#   cargo test --all-features && cargo clippy --all-features -- -D warnings && cargo fmt --check
+#   green -> pin the new exact version in rust-toolchain.toml + update README
+#   red   -> git checkout -- rust-toolchain.toml
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy", "rust-docs", "llvm-tools-preview"]

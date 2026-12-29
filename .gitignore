@@ -1,0 +1,63 @@
+# Build artifacts
+/target
+
+# Dependency lockfile — committed for reproducible binary builds
+# (libraries exclude it; binary crates should include it)
+
+# Environment files (contain API secrets)
+.env
+.env.*
+# Allow the .env.example template (no secrets — safe to commit)
+!.env.example
+
+# Debug symbols
+*.pdb
+
+# IDE folders
+.vscode/
+.idea/
+
+# Agent skill store — canonical location is .agents/skills/ (cross-IDE support:
+# per-machine symlinks, e.g. .claude/skills/ -> .agents/skills/, are created by
+# each developer). npx-installed community skills and skills-lock.json stay
+# untracked; project-authored skills ARE tracked: the exchange-mcp-server-* governance
+# docs and the address-verification-* chain-standard knowledge family (both
+# ship with the repo).
+.agents/*
+!.agents/skills/
+.agents/skills/*
+# WARNING: renaming a skill directory requires updating the whitelist below in the
+# SAME commit — otherwise the renamed skill is silently untracked (ignored, not
+# deleted; the *.md default-deny above also swallows its SKILL.md).
+!.agents/skills/exchange-mcp-server-conventions/
+!.agents/skills/exchange-mcp-server-security/
+!.agents/skills/exchange-mcp-server-testing/
+!.agents/skills/exchange-mcp-server-upstream-drift/
+!.agents/skills/address-verification-btc/
+!.agents/skills/address-verification-core/
+!.agents/skills/address-verification-evm/
+!.agents/skills/address-verification-tron/
+skills-lock.json
+# .claude/ holds only per-machine symlinks and local settings — never tracked
+.claude/
+
+# Markdown policy — DEFAULT-DENY: every .md is ignored unless whitelisted below.
+# Local working documents (TODO.md — the ranked next-steps / trigger-gated
+# roadmap; the exchange-agnostic transformation plans; scratch notes) are
+# untracked by construction — a new local .md needs no ignore rule. A new
+# TRACKED doc needs an explicit `!` line here, added in the same commit.
+*.md
+# The tracked documentation: the canonical doc map (README · CONTRIBUTING ·
+# AGENTS.md — see CONTRIBUTING → Documentation & decision records), the fuzz
+# program record, the WS test-location decision record, and the project-authored
+# skills' SKILL.md files (community skills stay ignored via their directories).
+!/README.md
+!/CONTRIBUTING.md
+!/AGENTS.md
+!/fuzz/README.md
+!/src/ws/TEST_LOCATION.md
+!.agents/skills/*/SKILL.md
+
+# OS files
+.DS_Store
+Thumbs.db

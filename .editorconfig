@@ -1,0 +1,31 @@
+# Editor-layer twin of the .gitattributes eol rules (VCS layer) and
+# rustfmt's newline_style (formatter layer); CI re-verifies (gate layer).
+# Windows-only scripts keep CRLF — everything else is LF.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# PowerShell 5.1 parses safest with CRLF (matches .gitattributes *.ps1 rule).
+[*.ps1]
+end_of_line = crlf
+
+# Rust + TOML: rustfmt conventions (4-space indent; width 120 is rustfmt's).
+[*.{rs,toml}]
+indent_style = space
+indent_size = 4
+
+[*.{yaml,yml,json,dict}]
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+[*.md]
+# Trailing double-space is a markdown hard break — never destroyed.
+trim_trailing_whitespace = false
