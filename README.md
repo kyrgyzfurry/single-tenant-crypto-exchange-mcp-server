@@ -32,17 +32,17 @@ An MCP (Model Context Protocol) server built on the [TokenSpot](https://tokenspo
 Download the archive for your platform from [Releases](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases) — Linux x86_64 (`.tar.gz`) or Windows x86_64 (`.zip`) — verify it against the published `SHA256SUMS`, and unpack it. Each archive carries the binary together with `README.md`, `LICENSE`, and `NOTICE`; the binaries are built with the HTTP transport feature enabled and are **unsigned**, so the checksum is the verification.
 
 ```bash
-# Linux (replace v1.0.0 with the latest release tag)
-curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
-curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
+# Linux x86_64 — download, verify, unpack (replace v1.0.0 with the latest release tag)
+curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing && tar -xzf single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 ```powershell
-# Windows: compare Get-FileHash with the SHA256SUMS entry, then unpack with 7-Zip or Explorer
-Get-FileHash .\single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+# Windows x86_64 — download both files, verify (prints True on a match), then unpack with 7-Zip or Explorer
+(Get-FileHash .\single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-pc-windows-msvc.zip).Hash -eq ((Select-String 'windows-msvc.zip' SHA256SUMS).Line.Substring(0, 64))
 ```
+
+(`--ignore-missing` is needed because `SHA256SUMS` lists both platforms and you downloaded one.)
 
 The binary reads its configuration from environment variables (next section) — copy `.env.example` next to it as `.env`, or set the variables in your MCP client's config.
 
