@@ -241,18 +241,23 @@ async fn get_order_info_returns_order_by_string_id() {
 // ── Deposit reads (masking + numeric block metadata) ────────────────
 
 #[tokio::test]
-async fn get_deposit_address_by_numeric_id_masks_address() {
+async fn get_deposit_address_forwards_hex_id_verbatim_and_masks_address() {
     let mock = MockTokenSpot::start().await;
     let server = server_for(&mock).await;
 
     let Json::Output(v) = server
-        .tokenspot_get_deposit_address(Parameters(DepositAddressIdParams { id: 60073843001346314 }))
+        .tokenspot_get_deposit_address(Parameters(DepositAddressIdParams {
+            id: "D56CD78863490A".to_string(),
+        }))
         .await
         .expect("happy path")
     else {
         panic!("expected Output")
     };
     assert_eq!(v.0.id, "D56CD78863490A", "hex id verbatim");
+    // Live-confirmed shape: /deposit_address/info returns NO currency field
+    // (history and last do) — the Option exists for exactly this endpoint.
+    assert!(v.0.currency.is_none(), "/info omits currency; got: {:?}", v.0.currency);
     assert_eq!(
         v.0.address.as_deref(),
         Some("TJGd...zsw"),
@@ -266,8 +271,30 @@ async fn get_deposit_address_by_numeric_id_masks_address() {
         v.0.masking_note
     );
     assert!(
-        mock.last_request().query.contains("id=60073843001346314"),
-        "params id echoes as decimal in the query"
+        mock.last_request().query.contains("id=D56CD78863490A"),
+        "the id reaches the API in the exact form it issued it — no base conversion. Query: {}",
+        mock.last_request().query
+    );
+}
+
+/// A numeric id (the docs' example form) is forwarded verbatim too — the
+/// param stringifies numbers, it never converts between bases.
+#[tokio::test]
+async fn get_deposit_address_forwards_numeric_id_verbatim() {
+    let mock = MockTokenSpot::start().await;
+    let server = server_for(&mock).await;
+
+    let Json::Output(_v) = server
+        .tokenspot_get_deposit_address(Parameters(DepositAddressIdParams { id: "123".to_string() }))
+        .await
+        .expect("happy path")
+    else {
+        panic!("expected Output")
+    };
+    assert!(
+        mock.last_request().query.contains("id=123"),
+        "numeric id forwarded as-is. Query: {}",
+        mock.last_request().query
     );
 }
 

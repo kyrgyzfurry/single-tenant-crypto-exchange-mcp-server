@@ -390,29 +390,42 @@ pub fn validate_withdrawal_address_for(address: &str, chain: Option<&str>) -> Re
     Ok(())
 }
 
-/// Validate an order identifier (exchange-assigned or client-assigned).
-/// Restricts to `[A-Za-z0-9_-]` with length 1–64 to prevent prompt injection
-/// via interpolated order IDs in destructive-operation prompt templates.
-pub fn validate_order_id(order_id: &str) -> Result<(), McpError> {
-    require_non_empty(order_id, "order_id")?;
-    if order_id.len() > 64 {
+/// Validate an opaque exchange identifier (order, deposit address, …):
+/// `[A-Za-z0-9_-]`, length 1–64 — the charset the exchange issues ids in,
+/// and narrow enough to block prompt injection via interpolated ids in
+/// destructive-operation prompt templates. The field name is what the
+/// error message calls it.
+fn validate_opaque_id(value: &str, field: &str) -> Result<(), McpError> {
+    require_non_empty(value, field)?;
+    if value.len() > 64 {
         return Err(McpError::invalid_params(
-            format!("order_id too long (max 64 chars), got {} chars", order_id.len()),
+            format!("{field} too long (max 64 chars), got {} chars", value.len()),
             None,
         ));
     }
-    if !order_id
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-    {
+    if !value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err(McpError::invalid_params(
             format!(
-                "order_id contains invalid characters. Only letters, digits, hyphens, and underscores are allowed. Got: '{order_id}'"
+                "{field} contains invalid characters. Only letters, digits, hyphens, and underscores are allowed. Got: '{value}'"
             ),
             None,
         ));
     }
     Ok(())
+}
+
+/// Validate an order identifier (exchange-assigned or client-assigned).
+/// Restricts to `[A-Za-z0-9_-]` with length 1–64 to prevent prompt injection
+/// via interpolated order IDs in destructive-operation prompt templates.
+pub fn validate_order_id(order_id: &str) -> Result<(), McpError> {
+    validate_opaque_id(order_id, "order_id")
+}
+
+/// Validate a deposit-address identifier — the hex string the API issues,
+/// echoed back verbatim (never base-converted). Same charset and length
+/// rules as order ids; the message names the field.
+pub fn validate_deposit_address_id(id: &str) -> Result<(), McpError> {
+    validate_opaque_id(id, "id")
 }
 
 /// Validate a blockchain/chain identifier (e.g., "bitcoin", "erc20", "trc20", "bsc").

@@ -1079,10 +1079,15 @@ fn large_ids_serialize_as_strings() {
     let mt_out = serde_json::to_string(&mt).unwrap();
     assert!(mt_out.contains(r#""id":"9007199254740993""#), "got: {mt_out}");
 
-    // Client echo round-trip: params accept the hex form we pass through.
+    // Client echo round-trip: the param keeps the hex form VERBATIM — no
+    // hex→decimal conversion; the id reaches the API exactly as it issued it.
     let p: single_tenant_crypto_exchange_mcp_server::mcp_tools::params::DepositAddressIdParams =
         serde_json::from_str(r#"{"id":"DEADBEEF000001"}"#).unwrap();
-    assert_eq!(p.id, i64::from_str_radix("DEADBEEF000001", 16).unwrap());
+    assert_eq!(p.id, "DEADBEEF000001");
+    // Numeric input (the docs' example form) is stringified as-is, not parsed.
+    let p_num: single_tenant_crypto_exchange_mcp_server::mcp_tools::params::DepositAddressIdParams =
+        serde_json::from_str(r#"{"id":60073843001346314}"#).unwrap();
+    assert_eq!(p_num.id, "60073843001346314");
 }
 
 #[test]

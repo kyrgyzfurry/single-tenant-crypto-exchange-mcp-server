@@ -57,7 +57,7 @@ cargo test --all-features && cargo clippy --all-features -- -D warnings && cargo
 ## Gates — every PR must keep these green
 
 ```bash
-cargo test --all-features                 # 672 pass + 4 ignored = 676 total (kept current, no dates)
+cargo test --all-features                 # 675 pass + 4 ignored = 679 total (kept current, no dates)
 cargo clippy --all-features -- -D warnings
 cargo fmt --check
 ```
@@ -126,7 +126,7 @@ cargo llvm-cov --all-features --html
 
 ```bash
 cargo test --test types_tests          # 128 type/enum deserialization + Display-form tests
-cargo test --test validation_tests     # 52 input validation tests
+cargo test --test validation_tests     # 54 input validation tests
 cargo test --test client_tests         # 11 client/credential tests
 cargo test --test integration_tests    # 17 integration tests (incl. both HTTP transport tests + the masking-description tripwire)
 cargo test --test hmac_tests           # 10 HMAC signature correctness + AppSec tests
@@ -142,7 +142,7 @@ cargo test --test identity_snapshot_tests # 1 (+1 ignored generator) — the com
 # Mock-upstream suites (tests/common/ — the centralized in-process TokenSpot
 # double: middleware-layered hyper server + drift-shaped fixture table):
 cargo test --test public_tools_tests      # 14 — all public tools over the mock
-cargo test --test private_tools_tests     # 20 — private reads + signed-request contract
+cargo test --test private_tools_tests     # 21 — private reads + signed-request contract (incl. verbatim hex deposit-address ids)
 cargo test --test destructive_tools_tests # 15 — request shapes, idempotency proofs, masking (two ~1.5 s backoff tests)
 cargo test --test client_retry_tests      # 5 — retry machinery over real HTTP
 cargo test --test resources_tests         # 13 — resources + MarketsCache one-hit proof + served-MIME/categorized-failure pins + system_status + WS-seeded ticker/kline arms
@@ -162,8 +162,8 @@ cargo test --test embedded_prompt_tests    # 5 — embedded prompt blocks: portf
 # legacy-session echo and 2026-07-28 stateless handshakes — and query helpers).
 # Property tests that share generators: run single-threaded —
 cargo test --test proptest_tests -- --test-threads=1
-# Arithmetic: this list sums to 674 (672 run + 2 ignored inside suites: the secret suite's 1 + the snapshot fixture generator).
-# The remaining 2 of the 676 headline are IGNORED DOC-TESTS (the `macros.rs`
+# Arithmetic: this list sums to 677 (675 run + 2 ignored inside suites: the secret suite's 1 + the snapshot fixture generator).
+# The remaining 2 of the 679 headline are IGNORED DOC-TESTS (the `macros.rs`
 # examples) — not a `--test` suite, hence not enumerated above.
 ```
 

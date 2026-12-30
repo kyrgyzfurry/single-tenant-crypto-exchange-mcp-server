@@ -1,7 +1,7 @@
 use single_tenant_crypto_exchange_mcp_server::utils::{
-    validate_asset_id, validate_chain_name, validate_completion_input, validate_currency, validate_kline_period,
-    validate_limit, validate_memo, validate_order_id, validate_positive_decimal, validate_symbol,
-    validate_withdrawal_address, validate_withdrawal_address_for,
+    validate_asset_id, validate_chain_name, validate_completion_input, validate_currency, validate_deposit_address_id,
+    validate_kline_period, validate_limit, validate_memo, validate_order_id, validate_positive_decimal,
+    validate_symbol, validate_withdrawal_address, validate_withdrawal_address_for,
 };
 
 // ============================================================
@@ -237,6 +237,37 @@ fn validate_kline_period_rejects_invalid() {
 // ============================================================
 // validate_order_id
 // ============================================================
+
+#[test]
+fn validate_deposit_address_id_accepts_hex_and_numeric() {
+    assert!(
+        validate_deposit_address_id("D56CD78863490A").is_ok(),
+        "the live hex form"
+    );
+    assert!(validate_deposit_address_id("123").is_ok(), "the docs' numeric form");
+    assert!(
+        validate_deposit_address_id("ABCDEF00000002").is_ok(),
+        "a second 14-char hex id — the live wire form (synthetic value)"
+    );
+}
+
+#[test]
+fn validate_deposit_address_id_rejects_empty_and_injection() {
+    let empty = validate_deposit_address_id("").expect_err("empty id must fail");
+    assert!(empty.to_string().contains("id cannot be empty"), "{empty}");
+    assert!(
+        validate_deposit_address_id("D56 CD90").is_err(),
+        "spaces are not id characters"
+    );
+    assert!(
+        validate_deposit_address_id("x'; DROP TABLE").is_err(),
+        "injection payloads are not id characters"
+    );
+    assert!(
+        validate_deposit_address_id(&"A".repeat(65)).is_err(),
+        "over the 64-char ceiling"
+    );
+}
 
 #[test]
 fn validate_order_id_accepts_valid() {

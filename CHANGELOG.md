@@ -8,7 +8,9 @@ section into its own heading and ships it as the GitHub Release body.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Fixed
+
+- `tokenspot_get_deposit_address` now accepts the hex-string identifiers the API issues and forwards them verbatim. Its `id` parameter was typed as an integer, so clients could not pass a real id, and the handler base-converted any hex value to decimal before the lookup — the tool could not fetch any real address.
 
 ## [1.0.0] - 2026-12-29
 

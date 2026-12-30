@@ -281,7 +281,9 @@ inband_400!(code_history_api_error_surfaces_in_band, "/code/history", |s| s
 inband_400!(
     deposit_address_api_error_surfaces_in_band,
     "/deposit_address/info",
-    |s| s.tokenspot_get_deposit_address(Parameters(DepositAddressIdParams { id: 60073843001346314 }))
+    |s| s.tokenspot_get_deposit_address(Parameters(DepositAddressIdParams {
+        id: "D56CD78863490A".to_string()
+    }))
 );
 inband_400!(
     active_address_api_error_surfaces_in_band,

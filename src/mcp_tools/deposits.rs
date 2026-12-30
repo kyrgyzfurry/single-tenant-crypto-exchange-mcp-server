@@ -8,7 +8,7 @@ use crate::exchange::endpoints;
 use crate::types::*;
 use crate::utils::address_masker::{MaskKind, address_masking_note, mask_sensitive};
 use crate::utils::helpers::{build_query, query_param, query_param_display, query_param_i64, query_param_val};
-use crate::utils::validators::{validate_chain_name, validate_currency};
+use crate::utils::validators::{validate_chain_name, validate_currency, validate_deposit_address_id};
 
 #[tool_router(router = deposits_router, vis = "pub")]
 impl TokenSpotServer {
@@ -63,9 +63,10 @@ Example: Create a BTC deposit address: currency='btc', chain='bitcoin'",
         description = "Get crypto deposit address details by its ID (auth required).
 
 Returns the address string (masked as first4...last3 for crypto), network/chain, and creation info.
+Pass the id exactly as returned by tokenspot_get_deposit_addresses or tokenspot_get_active_address (a hex string such as 'D56CD78863490A') — it is forwarded verbatim, never converted.
 Set EXCHANGE_MASK_ADDRESSES=false to see full addresses.
 
-Example: Get address with ID 123: id=123",
+Example: Get the address with id D56CD78863490A: id='D56CD78863490A'",
         annotations(
             title = "Get Deposit Address",
             read_only_hint = true,
@@ -77,7 +78,8 @@ Example: Get address with ID 123: id=123",
         &self,
         Parameters(params): Parameters<DepositAddressIdParams>,
     ) -> Result<Json<DepositAddress>, McpError> {
-        let q = vec![query_param_i64("id", &Some(params.id))];
+        validate_deposit_address_id(&params.id)?;
+        let q = vec![query_param("id", &Some(params.id))];
         // Hand-written — see the create tool's note (mask + disclosure).
         match self
             .client

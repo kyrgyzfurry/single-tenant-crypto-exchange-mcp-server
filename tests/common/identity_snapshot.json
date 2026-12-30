@@ -2165,15 +2165,14 @@
         "readOnlyHint": true,
         "title": "Get Deposit Address"
       },
-      "description": "Get crypto deposit address details by its ID (auth required).\n\nReturns the address string (masked as first4...last3 for crypto), network/chain, and creation info.\nSet EXCHANGE_MASK_ADDRESSES=false to see full addresses.\n\nExample: Get address with ID 123: id=123",
+      "description": "Get crypto deposit address details by its ID (auth required).\n\nReturns the address string (masked as first4...last3 for crypto), network/chain, and creation info.\nPass the id exactly as returned by tokenspot_get_deposit_addresses or tokenspot_get_active_address (a hex string such as 'D56CD78863490A') — it is forwarded verbatim, never converted.\nSet EXCHANGE_MASK_ADDRESSES=false to see full addresses.\n\nExample: Get the address with id D56CD78863490A: id='D56CD78863490A'",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "id": {
-            "description": "Deposit address identifier — number or ID string (decimal/hex),\nper the live API's documented number↔string drift.",
-            "format": "int64",
-            "type": "integer"
+            "description": "Deposit address identifier — the hex-string form the API issues\n(echo it verbatim from `tokenspot_get_deposit_addresses` or\n`tokenspot_get_active_address`). A JSON number is stringified, never\nbase-converted: the API looks ids up in the exact form it issued them.",
+            "type": "string"
           }
         },
         "required": [

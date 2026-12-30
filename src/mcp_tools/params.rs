@@ -309,10 +309,12 @@ pub struct CreateDepositAddressParams {
 #[derive(Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct DepositAddressIdParams {
-    /// Deposit address identifier — number or ID string (decimal/hex),
-    /// per the live API's documented number↔string drift.
-    #[serde(deserialize_with = "crate::types::decimal::id_from_number_or_string")]
-    pub id: i64,
+    /// Deposit address identifier — the hex-string form the API issues
+    /// (echo it verbatim from `tokenspot_get_deposit_addresses` or
+    /// `tokenspot_get_active_address`). A JSON number is stringified, never
+    /// base-converted: the API looks ids up in the exact form it issued them.
+    #[serde(deserialize_with = "crate::types::decimal::id_string_from_number_or_string")]
+    pub id: String,
 }
 
 /// Deposit address history filter.
