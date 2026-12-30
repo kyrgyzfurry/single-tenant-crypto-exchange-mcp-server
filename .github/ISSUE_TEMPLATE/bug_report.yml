@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not behave as documented.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Never paste API keys, secrets, or unmasked personal data** —
+        the server masks them by default; keep what you paste masked too.
+  - type: input
+    id: version
+    attributes:
+      label: Server version
+      description: The version reported by `system://status`, or the release tag you built from.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - stdio
+        - http (feature transport-http)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "e.g. Windows 11, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: The tool or resource called, the arguments (secrets removed), and what came back.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Start the server with RUST_LOG=debug for more detail. Remove secrets and personal data first.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I have not included API keys, secrets, or unmasked personal data.
+          required: true
+        - label: This is not a security vulnerability — those go to Security → Advisories → Report a vulnerability (see SECURITY.md).
+          required: true

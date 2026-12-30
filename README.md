@@ -16,7 +16,7 @@ An MCP (Model Context Protocol) server built on the [TokenSpot](https://tokenspo
 - **HMAC authentication** — secure API signing with configurable receive window, key entropy enforcement (rejects keys < 256 bits), and secret zeroization
 - **Type-safe params** — typed enums with full serde round-trip coverage for all API status values
 - **Resilience** — exponential backoff retry with configurable `EXCHANGE_MAX_RETRIES` (default 2, range 0–10), handles HTTP 5xx and 429 rate limits
-- **Exchange-agnostic by design** — built on TokenSpot's API and fully compatible with it today; the dialect's constants are isolated in `src/exchange/` behind the reserved [`EXCHANGE`](#environment-variables) selector, so supporting further exchanges is a matter of adding a dialect, not forking the tool surface
+- **Exchange-agnostic by design** — built on TokenSpot's API and fully compatible with it today; the dialect's constants are isolated in `src/exchange/` behind the reserved [`EXCHANGE`](#environment-variables) selector, so supporting further exchanges is a matter of adding a dialect, not forking the tool surface — tracked in [#1](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/issues/1)
 
 ## Prerequisites
 
@@ -341,6 +341,10 @@ API request signing enforces AppSec best practices:
 - **Key entropy**: Secrets must be ≥32 bytes (256 bits). Shorter keys are rejected with a descriptive error to prevent brute-force attacks.
 - **Memory safety**: Secrets are zeroized on drop via volatile writes. On Linux, `MADV_DONTDUMP` excludes heap pages from core dumps.
 - **No hardcoded secrets**: Credentials are exclusively loaded from environment variables — nothing in source code or config files.
+
+## Security Policy
+
+Vulnerabilities are reported **privately** — Security → Advisories → Report a vulnerability — never in a public issue. Scope, response targets, and supported versions live in [SECURITY.md](SECURITY.md).
 
 ## MCP Client Configuration
 

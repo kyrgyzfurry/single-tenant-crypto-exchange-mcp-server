@@ -1,0 +1,33 @@
+name: Feature request
+description: A new capability or a change in behaviour.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what blocks it today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+    validations:
+      required: true
+  - type: dropdown
+    id: funds-safety
+    attributes:
+      label: Funds-safety impact
+      description: Does the request touch anything that can move funds or weaken a safeguard?
+      options:
+        - None — read-only, documentation, or tooling
+        - Touches masking, validation, or a destructive tool
+        - Adds a new dependency or transport surface
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

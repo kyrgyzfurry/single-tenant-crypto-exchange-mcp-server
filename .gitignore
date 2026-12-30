@@ -56,6 +56,8 @@ skills-lock.json
 !/AGENTS.md
 !/fuzz/README.md
 !/src/ws/TEST_LOCATION.md
+!/SECURITY.md
+!/.github/pull_request_template.md
 !.agents/skills/*/SKILL.md
 
 # OS files
