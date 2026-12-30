@@ -32,14 +32,14 @@ An MCP (Model Context Protocol) server built on the [TokenSpot](https://tokenspo
 Download the archive for your platform from [Releases](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases) — Linux x86_64 (`.tar.gz`) or Windows x86_64 (`.zip`) — verify it against the published `SHA256SUMS`, and unpack it. Each archive carries the binary together with `README.md`, `LICENSE`, and `NOTICE`; the binaries are built with the HTTP transport feature enabled and are **unsigned**, so the checksum is the verification.
 
 ```bash
-# Linux x86_64 — download, verify, unpack (replace v1.0.0 with the latest release tag)
-curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing && tar -xzf single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
+# Linux x86_64 — download, verify, unpack (replace v1.1.0 with the latest release tag)
+curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.1.0/single-tenant-crypto-exchange-mcp-server-v1.1.0-x86_64-unknown-linux-gnu.tar.gz -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.1.0/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing && tar -xzf single-tenant-crypto-exchange-mcp-server-v1.1.0-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 ```powershell
 # Windows x86_64 — download both files, verify (prints True on a match), then unpack with 7-Zip or Explorer
-(Get-FileHash .\single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-pc-windows-msvc.zip).Hash -eq ((Select-String 'windows-msvc.zip' SHA256SUMS).Line.Substring(0, 64))
+(Get-FileHash .\single-tenant-crypto-exchange-mcp-server-v1.1.0-x86_64-pc-windows-msvc.zip).Hash -eq ((Select-String 'windows-msvc.zip' SHA256SUMS).Line.Substring(0, 64))
 ```
 
 (`--ignore-missing` is needed because `SHA256SUMS` lists both platforms and you downloaded one.)
@@ -68,7 +68,7 @@ cargo build --release --all-features
 The crate is not published to crates.io; install a tagged build straight from git:
 
 ```bash
-cargo install --git https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server.git --tag v1.0.0 --locked
+cargo install --git https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server.git --tag v1.1.0 --locked
 # (default features: stdio only — add --features transport-http for the HTTP transport)
 ```
 
@@ -426,7 +426,7 @@ Headless prompt smoke (no Node needed; Python 3): `bash scripts/mcp_inspector_te
 
 ## Test Suite
 
-**675 tests pass + 4 ignored = 679 total** (`cargo test --all-features`; counts kept current, no dates). The 4 ignored are deliberate: one secret-zeroization test reads freed memory (UB-check-exempt — run explicitly via `-- --ignored`), two doc-tests need a runtime environment, and one is the identity-snapshot fixture generator (run explicitly via `-- --ignored` to regenerate the pinned surface). CI additionally enforces a 90% line-coverage floor (measured 93.62% Linux / 93.61% Windows — figures kept current with the gates, no dates) and a weekly fuzz smoke.
+**675 tests pass + 4 ignored = 679 total** (`cargo test --all-features`; counts kept current, no dates). The 4 ignored are deliberate: one secret-zeroization test reads freed memory (UB-check-exempt — run explicitly via `-- --ignored`), two doc-tests need a runtime environment, and one is the identity-snapshot fixture generator (run explicitly via `-- --ignored` to regenerate the pinned surface). CI additionally enforces a 90% line-coverage floor (measured 93.58% Linux / 93.62% Windows — figures kept current with the gates, no dates) and a weekly fuzz smoke.
 
 ### Where tests live — and why
 

@@ -1,6 +1,6 @@
 [package]
 name = "single-tenant-crypto-exchange-mcp-server"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "TokenSpot API-compatible crypto exchange MCP server — built on TokenSpot's exchange API (fully compatible) and designed to be exchange-agnostic"
 license = "Apache-2.0"

@@ -1,6 +1,6 @@
 {
-  "instructions_public": "TokenSpot API-compatible Crypto Exchange MCP Server v1.0.0 — public mode (set env vars for private tools). Data protection: wallet addresses and transaction ids are abbreviated by default (e.g., first4...last3), and identity fields (email, names, client IDs) are masked. Masked values are intentional abbreviations — never guess or reconstruct the hidden characters. Full values require restarting the server with EXCHANGE_MASK_ADDRESSES=false (addresses/txids) or EXCHANGE_MASK_PII=false (identity fields). Code creation is blocked by default (a masked code is irrecoverable) — restart with EXCHANGE_MASK_CODES=false to create codes; codes then return in full while addresses stay masked.",
-  "instructions_with_credentials": "TokenSpot API-compatible Crypto Exchange MCP Server v1.0.0 — authenticated (private tools available). Data protection: wallet addresses and transaction ids are abbreviated by default (e.g., first4...last3), and identity fields (email, names, client IDs) are masked. Masked values are intentional abbreviations — never guess or reconstruct the hidden characters. Full values require restarting the server with EXCHANGE_MASK_ADDRESSES=false (addresses/txids) or EXCHANGE_MASK_PII=false (identity fields). Code creation is blocked by default (a masked code is irrecoverable) — restart with EXCHANGE_MASK_CODES=false to create codes; codes then return in full while addresses stay masked.",
+  "instructions_public": "TokenSpot API-compatible Crypto Exchange MCP Server v1.1.0 — public mode (set env vars for private tools). Data protection: wallet addresses and transaction ids are abbreviated by default (e.g., first4...last3), and identity fields (email, names, client IDs) are masked. Masked values are intentional abbreviations — never guess or reconstruct the hidden characters. Full values require restarting the server with EXCHANGE_MASK_ADDRESSES=false (addresses/txids) or EXCHANGE_MASK_PII=false (identity fields). Code creation is blocked by default (a masked code is irrecoverable) — restart with EXCHANGE_MASK_CODES=false to create codes; codes then return in full while addresses stay masked.",
+  "instructions_with_credentials": "TokenSpot API-compatible Crypto Exchange MCP Server v1.1.0 — authenticated (private tools available). Data protection: wallet addresses and transaction ids are abbreviated by default (e.g., first4...last3), and identity fields (email, names, client IDs) are masked. Masked values are intentional abbreviations — never guess or reconstruct the hidden characters. Full values require restarting the server with EXCHANGE_MASK_ADDRESSES=false (addresses/txids) or EXCHANGE_MASK_PII=false (identity fields). Code creation is blocked by default (a masked code is irrecoverable) — restart with EXCHANGE_MASK_CODES=false to create codes; codes then return in full while addresses stay masked.",
   "prompts": [
     {
       "arguments": [
@@ -195,7 +195,7 @@
   },
   "server_info": {
     "name": "TokenSpot API-compatible Crypto Exchange MCP Server",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "tools": [
     {

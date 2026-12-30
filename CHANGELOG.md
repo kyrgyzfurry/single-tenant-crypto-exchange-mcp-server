@@ -8,9 +8,26 @@ section into its own heading and ships it as the GitHub Release body.
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [1.1.0] - 2026-12-30
+
+The only wire-visible change is the `tokenspot_get_deposit_address` input schema (`id`: integer → string), which is the fix below.
+
 ### Fixed
 
-- `tokenspot_get_deposit_address` now accepts the hex-string identifiers the API issues and forwards them verbatim. Its `id` parameter was typed as an integer, so clients could not pass a real id, and the handler base-converted any hex value to decimal before the lookup — the tool could not fetch any real address.
+- `tokenspot_get_deposit_address` now accepts the hex-string identifiers the API issues and forwards them verbatim. Its `id` parameter was typed as an integer, so clients could not pass a real id, and the handler base-converted any hex value to decimal before the lookup — the tool could not fetch any real address. Live-verified on both chains.
+- The `pii_masking` fuzz target is declared to cargo-fuzz; the weekly fuzz smoke asked for it by name and the build failed.
+
+### Added
+
+- Community and release hygiene: `SECURITY.md` (private vulnerability reporting, funds-first scope, response targets), the Contributor Covenant 3.0, issue forms that forbid secrets in pasted output, a pull request template encoding the house gates, this changelog as the release record, and an accessibility statement.
+- The README documents the prebuilt release binaries (download, checksum verification, `cargo install --git`) and carries CI, release, MSRV, and license badges.
+
+### Changed
+
+- `package.homepage` is dropped from `Cargo.toml` (redundant with `repository`; cargo's `redundant_homepage` lint).
+- The README's API type table records a *Server type* column, rows for the drift the code already absorbed, and the live-confirmed per-endpoint behaviour of `DepositAddress.currency` (`/info` returns none); its verified-tools note states that `tokenspot_get_deposit_address` is verified only since the fix.
 
 ## [1.0.0] - 2026-12-29
 
@@ -66,5 +83,6 @@ transformation is tracked in [#1](https://github.com/kyrgyzfurry/single-tenant-c
   destructive-tools table).
 - Release binaries are unsigned; verify them against `SHA256SUMS`.
 
-[Unreleased]: https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/tag/v1.1.0
 [1.0.0]: https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/tag/v1.0.0

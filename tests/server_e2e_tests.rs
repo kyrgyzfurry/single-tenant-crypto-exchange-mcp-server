@@ -204,7 +204,11 @@ async fn handshake_advertises_exactly_the_adopted_capabilities() {
         "our identity, not the SDK default: {}",
         init["result"]["serverInfo"]
     );
-    assert_eq!(init["result"]["serverInfo"]["version"], "1.0.0");
+    // Pinned to the crate version rather than a literal: this assertion used to
+    // carry a hand-typed copy that had to be bumped in lockstep with Cargo.toml
+    // on every release — and was missed on one. The snapshot fixture is the
+    // hand-reviewed literal; this is the live-wire check against the compiled value.
+    assert_eq!(init["result"]["serverInfo"]["version"], env!("CARGO_PKG_VERSION"));
 }
 
 #[tokio::test]
