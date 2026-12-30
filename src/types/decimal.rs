@@ -177,9 +177,6 @@ pub fn id_from_number_or_string<'de, D: serde::Deserializer<'de>>(d: D) -> Resul
     d.deserialize_any(V)
 }
 
-/// Lenient **count** deserializer: the live API returns
-/// `Order.trades_count` as a decimal string like `"1.0"` while the docs
-/// show a number. Parses either shape and rounds to `i64`.
 /// Opaque TokenSpot identifier, passed through as a string.
 ///
 /// The live wire form is a hex string on the GET endpoints (e.g.
@@ -209,6 +206,9 @@ pub fn id_string_from_number_or_string<'de, D: serde::Deserializer<'de>>(d: D) -
     d.deserialize_any(V)
 }
 
+/// Lenient **count** deserializer: the live API returns
+/// `Order.trades_count` as a decimal string like `"1.0"` while the docs
+/// show a number. Parses either shape and rounds to `i64`.
 pub fn count_from_number_or_string<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     struct V;
     impl serde::de::Visitor<'_> for V {
