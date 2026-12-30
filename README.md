@@ -1,5 +1,7 @@
 # TokenSpot API-compatible Crypto Exchange MCP Server
 
+[![CI](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server)](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases) [![Rust](https://img.shields.io/badge/rust-1.89%2B-blue)](https://www.rust-lang.org) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 An MCP (Model Context Protocol) server built on the [TokenSpot](https://tokenspot.com) exchange API — fully compatible with it — and designed to become **exchange-agnostic**: every exchange-specific constant (endpoints, header names, URLs, environment-variable names, cross-referenced tool names and resource URIs) is isolated in one module (`src/exchange/`) behind a reserved `EXCHANGE` selector, so further exchanges can be supported without forking the tool surface. Exposes 40 tools, MCP resources, prompts, and argument completions via stdio or HTTP transports.
 
 > ⚠️ **Disclaimer**: This project is **not affiliated with or endorsed by** TokenSpot. You are solely responsible for all trades, withdrawals, and other actions executed through this server. See the [full legal disclaimer](#legal-disclaimer) below.
@@ -25,8 +27,28 @@ An MCP (Model Context Protocol) server built on the [TokenSpot](https://tokenspo
 
 ## Setup
 
+### Option A — prebuilt binary (recommended)
+
+Download the archive for your platform from [Releases](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases) — Linux x86_64 (`.tar.gz`) or Windows x86_64 (`.zip`) — verify it against the published `SHA256SUMS`, and unpack it. Each archive carries the binary together with `README.md`, `LICENSE`, and `NOTICE`; the binaries are built with the HTTP transport feature enabled and are **unsigned**, so the checksum is the verification.
+
 ```bash
-# Clone and build
+# Linux (replace v1.0.0 with the latest release tag)
+curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
+curl -LO https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases/download/v1.0.0/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+tar -xzf single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
+```
+
+```powershell
+# Windows: compare Get-FileHash with the SHA256SUMS entry, then unpack with 7-Zip or Explorer
+Get-FileHash .\single-tenant-crypto-exchange-mcp-server-v1.0.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+```
+
+The binary reads its configuration from environment variables (next section) — copy `.env.example` next to it as `.env`, or set the variables in your MCP client's config.
+
+### Option B — build from source
+
+```bash
 git clone https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server.git
 cd single-tenant-crypto-exchange-mcp-server
 cp .env.example .env
@@ -39,6 +61,15 @@ cp .env.example .env
 # NOTE: the default build is stdio-only. Add --all-features if you plan to
 # use TRANSPORT=http (the HTTP transport is feature-gated behind transport-http).
 cargo build --release --all-features
+```
+
+### Option C — `cargo install` from the repository
+
+The crate is not published to crates.io; install a tagged build straight from git:
+
+```bash
+cargo install --git https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server.git --tag v1.0.0 --locked
+# (default features: stdio only — add --features transport-http for the HTTP transport)
 ```
 
 ### Environment Variables
@@ -377,7 +408,7 @@ For HTTP transport:
 
 ## Development & Architecture
 
-Everything contributor-facing lives in **[CONTRIBUTING.md](CONTRIBUTING.md)**: build flags (including the `--all-features` requirement for the HTTP transport), the full gate set and per-suite test commands, fuzzing entry points, the architecture map, project conventions (code, protocol & dependency policy, documentation and decision records), and the commit style. AI coding agents start with **[AGENTS.md](AGENTS.md)** — the project-wide instruction layer that routes to the specialized `.agents/skills/` skills: the `exchange-mcp-server-*` governance set and the chain-standard `address-verification-*` family. The test-suite map — where tests live, why, and how they're categorized — is below.
+Everything contributor-facing lives in **[CONTRIBUTING.md](CONTRIBUTING.md)**: build flags (including the `--all-features` requirement for the HTTP transport), the full gate set and per-suite test commands, fuzzing entry points, the architecture map, project conventions (code, protocol & dependency policy, documentation and decision records), and the commit style. Release history lives in [CHANGELOG.md](CHANGELOG.md) (Keep a Changelog) and on the [Releases](https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server/releases) page. AI coding agents start with **[AGENTS.md](AGENTS.md)** — the project-wide instruction layer that routes to the specialized `.agents/skills/` skills: the `exchange-mcp-server-*` governance set and the chain-standard `address-verification-*` family. The test-suite map — where tests live, why, and how they're categorized — is below.
 
 Quick smoke (manual — full guide incl. the required PowerShell flag and credential cautions in [CONTRIBUTING.md](CONTRIBUTING.md) → Manual smoke):
 
