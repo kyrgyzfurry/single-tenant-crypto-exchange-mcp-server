@@ -6,7 +6,6 @@ description = "TokenSpot API-compatible crypto exchange MCP server — built on 
 license = "Apache-2.0"
 authors = ["kyrgyzfurry <301839158+kyrgyzfurry@users.noreply.github.com>"]
 repository = "https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server"
-homepage = "https://github.com/kyrgyzfurry/single-tenant-crypto-exchange-mcp-server"
 keywords = ["mcp", "tokenspot", "crypto", "exchange"]
 categories = ["finance"]
 # Binary-first crate — the lib target exists for the cross-crate verification

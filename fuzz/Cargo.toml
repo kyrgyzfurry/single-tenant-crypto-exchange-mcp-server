@@ -61,6 +61,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "pii_masking"
+path = "fuzz_targets/pii_masking.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "tool_params"
 path = "fuzz_targets/tool_params.rs"
 test = false
